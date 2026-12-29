@@ -149,6 +149,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             ])),
                       ])),
               TextButton(
+                  onPressed: () => context.go('/reset-password'),
+                  child: const Text('J’ai reçu un code')),
+              TextButton(
                   onPressed: () => setState(() => _emailSent = false),
                   child: const Text('Utiliser une autre adresse')),
             ],
@@ -161,7 +164,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 }
 
-/// Opened from the reset link with its token, never from the email confirmation.
+/// Opened from the reset link with its token, or without one to type the code
+/// received by e-mail.
 class ResetPasswordScreen extends StatefulWidget {
   final String token;
   const ResetPasswordScreen({super.key, required this.token});
@@ -173,6 +177,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  final _codeController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
 
@@ -180,6 +185,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   void dispose() {
     _passwordController.dispose();
     _confirmController.dispose();
+    _codeController.dispose();
     super.dispose();
   }
 
@@ -187,7 +193,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final authProvider = context.read<AuthProvider>();
     final success = await authProvider.resetPassword(
-        token: widget.token, newPassword: _passwordController.text);
+        token: widget.token.trim().isNotEmpty
+            ? widget.token
+            : _codeController.text.trim(),
+        newPassword: _passwordController.text);
     if (!mounted) return;
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -255,17 +264,19 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 'Choisissez un mot de passe unique pour protéger votre compte.'),
             const SizedBox(height: 24),
             if (!validToken) ...[
-              const Text(
-                  'Ce lien est incomplet. Demandez un nouveau lien de réinitialisation.',
-                  style: TextStyle(color: AppColors.error)),
+              CustomTextField(
+                  controller: _codeController,
+                  label: 'Code reçu par e-mail',
+                  validator: (value) => (value ?? '').trim().isEmpty
+                      ? 'Veuillez saisir le code reçu par e-mail.'
+                      : null),
               TextButton(
                   onPressed: () => context.go('/forgot-password'),
-                  child: const Text('Demander un nouveau lien')),
+                  child: const Text('Demander un nouveau code')),
             ],
             CustomTextField(
                 controller: _passwordController,
                 label: 'Nouveau mot de passe',
-                enabled: validToken,
                 obscureText: _obscurePassword,
                 suffixIcon: IconButton(
                     tooltip: _obscurePassword
@@ -288,7 +299,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             CustomTextField(
                 controller: _confirmController,
                 label: 'Confirmer le mot de passe',
-                enabled: validToken,
                 obscureText: _obscureConfirm,
                 suffixIcon: IconButton(
                     tooltip: _obscureConfirm
@@ -312,7 +322,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             CustomButton(
                 text: 'Réinitialiser',
                 isLoading: loading,
-                onPressed: validToken ? _reset : null),
+                onPressed: _reset),
             const SizedBox(height: 24),
             TextButton(
                 onPressed: () => context.go('/login'),

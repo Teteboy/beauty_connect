@@ -27,13 +27,14 @@ class _BookingScreenState extends State<BookingScreen> {
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedTimeSlot;
   List<DateTime> _availableSlots = [];
+  bool _isLoadingSlots = false;
+  bool _slotsFailed = false;
   final _notesController = TextEditingController();
   @override
   void initState() {
     super.initState();
     initializeDateFormatting('fr');
     _loadService();
-    _generateAvailableSlots();
   }
 
   @override
@@ -47,27 +48,41 @@ class _BookingScreenState extends State<BookingScreen> {
       final service = await context
           .read<ServiceProvider>()
           .fetchServiceById(int.parse(widget.serviceId));
-      if (mounted)
-        setState(() {
-          _service = service;
-          _isLoadingService = false;
-        });
+      if (!mounted) return;
+      setState(() {
+        _service = service;
+        _isLoadingService = false;
+      });
+      _loadSlots();
     } catch (_) {
       if (mounted) setState(() => _isLoadingService = false);
     }
   }
 
-  void _generateAvailableSlots() {
-    final slots = <DateTime>[];
-    final baseDate =
-        DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
-    for (int hour = 9; hour <= 18; hour++) {
-      final slot = baseDate.add(Duration(hours: hour));
-      if (slot.isAfter(DateTime.now())) slots.add(slot);
+  Future<void> _loadSlots() async {
+    final service = _service;
+    if (service == null) return;
+    final day = _selectedDate;
+    setState(() {
+      _availableSlots = [];
+      _selectedTimeSlot = null;
+      _isLoadingSlots = true;
+      _slotsFailed = false;
+    });
+    List<DateTime> slots = [];
+    var failed = false;
+    try {
+      slots = await context.read<BookingProvider>().fetchFreeSlots(
+          technicianId: service.technicianId, serviceId: service.id, day: day);
+    } catch (_) {
+      failed = true;
     }
+    // Une autre date a pu être choisie pendant le chargement.
+    if (!mounted || !isSameDay(day, _selectedDate)) return;
     setState(() {
       _availableSlots = slots;
-      _selectedTimeSlot = null;
+      _isLoadingSlots = false;
+      _slotsFailed = failed;
     });
   }
 
@@ -90,9 +105,11 @@ class _BookingScreenState extends State<BookingScreen> {
           backgroundColor: AppColors.success));
       safePop(context, fallback: context.read<AuthProvider>().user?.isTechnician == true ? '/technician-bookings' : '/my-bookings');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Impossible de créer la réservation. Réessayez.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.read<BookingProvider>().error ??
+              'Impossible de créer la réservation. Réessayez.'),
           backgroundColor: AppColors.error));
+      _loadSlots();
     }
   }
 
@@ -155,14 +172,20 @@ class _BookingScreenState extends State<BookingScreen> {
                       _selectedDate = day;
                       _focusedDay = focused;
                     });
-                    _generateAvailableSlots();
+                    _loadSlots();
                   },
                   enabledDayPredicate: (day) => day.isAfter(
                       DateTime.now().subtract(const Duration(days: 1))))),
           const SizedBox(height: 24),
           _title('Choisir un horaire'),
           const SizedBox(height: 12),
-          if (_availableSlots.isEmpty)
+          if (_isLoadingSlots)
+            const Center(child: CircularProgressIndicator())
+          else if (_slotsFailed)
+            TextButton(
+                onPressed: _loadSlots,
+                child: const Text('Horaires indisponibles. Réessayer'))
+          else if (_availableSlots.isEmpty)
             const Text('Aucun horaire disponible pour cette date.')
           else
             SizedBox(
@@ -176,7 +199,7 @@ class _BookingScreenState extends State<BookingScreen> {
                       final selected = slot == _selectedTimeSlot;
                       return ChoiceChip(
                           label: Text(
-                              '${slot.hour.toString().padLeft(2, '0')}:00'),
+                              '${slot.hour.toString().padLeft(2, '0')}:${slot.minute.toString().padLeft(2, '0')}'),
                           selected: selected,
                           showCheckmark: false,
                           selectedColor: AppColors.primary,
