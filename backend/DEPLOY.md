@@ -57,3 +57,10 @@ time zone. If the server ran in another time zone than UTC before, bookings made
 ## Making someone an administrator
 
 There is no public way. In the database: `UPDATE "Users" SET role = 'admin' WHERE email = '…';`
+
+## Identity documents
+
+Providers' identity pictures are saved in `PRIVATE_DIR/identity`, never in `uploads/`. Keep that folder out of any nginx
+`root` or `alias`, readable only by the API's user, and include it in the backups. Older versions of the app sent these
+pictures to `uploads/images`, which is public: after deploying, ask providers with an open file to send it again
+(`UPDATE "Verifications" SET status = 'rejected', documents = '[]' WHERE status = 'pending'`) and delete the old pictures.
