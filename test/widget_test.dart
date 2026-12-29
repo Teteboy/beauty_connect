@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'package:beauty_connect/main.dart';
@@ -40,8 +41,12 @@ void main() {
     // Advance past the splash screen timer
     await tester.pump(const Duration(seconds: 4));
     await tester.pump();
+    // the bundled fonts arrive from the asset files, outside the fake clock
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
+    await tester.pump();
     // let the page transition finish
     await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => GoogleFonts.pendingFonts());
     await tester.pump(const Duration(seconds: 1));
   });
 }
