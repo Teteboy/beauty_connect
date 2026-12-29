@@ -17,9 +17,12 @@ import 'package:beauty_connect/core/providers/review_provider.dart';
 import 'package:beauty_connect/core/providers/service_provider.dart';
 import 'package:beauty_connect/core/router/app_router.dart';
 import 'package:beauty_connect/main.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:file/local.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -53,8 +56,8 @@ final _people = {
   5: _person(5, 'Nadia', 'Tchoumi', 'Douala, Deïdo', 'Ongles', null),
 };
 
-Map<String, dynamic> _service(
-        int id, int who, String name, int price, int minutes, String category) =>
+Map<String, dynamic> _service(int id, int who, String name, int price,
+        int minutes, String category, String photo) =>
     {
       ...fake.service(),
       'id': id,
@@ -64,16 +67,23 @@ Map<String, dynamic> _service(
       'price': '$price.00',
       'durationMinutes': minutes,
       'category': category,
+      'imageUrl': '/uploads/images/$photo.jpg',
+      'images': [
+        if (who == 1)
+          for (final p in ['salon', 'care', 'braids'])
+            if (p != photo)
+              {'id': id * 10, 'serviceId': id, 'imageUrl': '/uploads/images/$p.jpg'}
+      ],
       'technicianId': who,
       'technician': _people[who],
     };
 
 final _services = [
-  _service(7, 1, 'Tresses collées', 8000, 120, 'Hair'),
-  _service(8, 3, 'Coupe et barbe', 5000, 45, 'Barber'),
-  _service(9, 4, 'Massage relaxant', 12000, 60, 'Massage'),
-  _service(10, 5, 'Pose gel et nail art', 9000, 90, 'Nails'),
-  _service(11, 1, 'Soin hydratant', 5000, 30, 'Hair'),
+  _service(7, 1, 'Tresses collées', 8000, 120, 'Hair', 'braids'),
+  _service(8, 3, 'Coupe et barbe', 5000, 45, 'Barber', 'cut'),
+  _service(9, 4, 'Massage relaxant', 12000, 60, 'Massage', 'massage'),
+  _service(10, 5, 'Pose gel et nail art', 9000, 90, 'Nails', 'nailart'),
+  _service(11, 1, 'Soin hydratant', 5000, 30, 'Hair', 'care'),
 ];
 
 /// The server of the tests, with a fuller catalogue.
@@ -157,6 +167,21 @@ class _Server extends fake.Server {
   }
 }
 
+/// Answers the app's photo requests with the pictures of this folder.
+class _Photos implements BaseCacheManager {
+  @override
+  Stream<FileResponse> getFileStream(String url,
+      {String? key, Map<String, String>? headers, bool? withProgress}) {
+    final file = const LocalFileSystem()
+        .file('test/screenshots/photos/${url.split('/').last}');
+    return Stream.value(FileInfo(file, FileSource.Cache,
+        DateTime.now().add(const Duration(days: 1)), url));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// The icon and text fonts, which tests replace by squares otherwise.
 Future<void> _fonts() async {
   final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json'));
@@ -169,7 +194,8 @@ Future<void> _fonts() async {
   }
 }
 
-void _tour(String who, Map<String, String> pages) {
+/// The pages of one person; a name ending in « -bas » is photographed scrolled down.
+void _tour(String who, List<(String, String)> pages) {
   testWidgets(who, (tester) async {
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;
@@ -188,7 +214,7 @@ void _tour(String who, Map<String, String> pages) {
     await http.runWithClient(() async {
       final auth = AuthProvider();
       if (who != 'visiteur') await auth.initialize();
-      AppRouter.router.go(pages.keys.first);
+      AppRouter.router.go(pages.first.$1);
       await tester.pumpWidget(RepaintBoundary(
           key: frame,
           child: MultiProvider(providers: [
@@ -203,9 +229,12 @@ void _tour(String who, Map<String, String> pages) {
             ChangeNotifierProvider(create: (_) => NotificationProvider()),
             ChangeNotifierProvider(create: (_) => FavoritesProvider()),
           ], child: const MyApp())));
-      for (final MapEntry(key: path, value: name) in pages.entries) {
+      for (final (path, name) in pages) {
         AppRouter.router.go(path);
-        for (var round = 0; round < 4; round++) {
+        for (var round = 0; round < 6; round++) {
+          if (round == 3 && name.endsWith('-bas')) {
+            await tester.drag(find.byType(Scrollable).first, const Offset(0, -620));
+          }
           for (var i = 0; i < 5; i++) {
             await tester.pump(const Duration(milliseconds: 120));
           }
@@ -241,37 +270,39 @@ void main() {
   setUpAll(() async {
     await initializeDateFormatting('fr');
     await _fonts();
+    CachedNetworkImageProvider.defaultCacheManager = _Photos();
   });
-  _tour('visiteur', {
-    '/onboarding': '01-bienvenue',
-    '/role-selection': '02-choix',
-    '/login': '03-connexion',
-    '/register': '04-inscription',
-  });
-  _tour('client', {
-    '/home': '01-accueil',
-    '/services': '02-recherche',
-    '/service/7': '03-prestation',
-    '/book/7': '04-reserver',
-    '/deposit/b1': '05-paiement',
-    '/bookings': '06-rendez-vous',
-    '/booking-detail/b1': '07-detail',
-    '/messages': '08-messages',
-    '/chat/1': '09-conversation',
-    '/notifications': '10-notifications',
-    '/service-catalogue/1': '11-page-prestataire',
-    '/favorites': '12-favoris',
-    '/review/b1': '13-avis',
-    '/profile': '14-profil',
-  });
-  _tour('prestataire', {
-    '/technician-home': '01-accueil',
-    '/technician-bookings': '02-agenda',
-    '/my-services': '03-prestations',
-    '/add-service': '04-ajouter',
-    '/availability': '05-horaires',
-    '/earnings': '06-gains',
-    '/verification': '07-verification',
-    '/profile': '08-profil',
-  });
+  _tour('visiteur', [
+    ('/onboarding', '01-bienvenue'),
+    ('/role-selection', '02-choix'),
+    ('/login', '03-connexion'),
+    ('/register', '04-inscription'),
+  ]);
+  _tour('client', [
+    ('/home', '01-accueil'),
+    ('/home', '01-accueil-bas'),
+    ('/services', '02-recherche'),
+    ('/service/7', '03-prestation'),
+    ('/book/7', '04-reserver'),
+    ('/deposit/b1', '05-paiement'),
+    ('/bookings', '06-rendez-vous'),
+    ('/booking-detail/b1', '07-detail'),
+    ('/messages', '08-messages'),
+    ('/chat/1', '09-conversation'),
+    ('/notifications', '10-notifications'),
+    ('/service-catalogue/1', '11-page-prestataire'),
+    ('/favorites', '12-favoris'),
+    ('/review/b1', '13-avis'),
+    ('/profile', '14-profil'),
+  ]);
+  _tour('prestataire', [
+    ('/technician-home', '01-accueil'),
+    ('/technician-bookings', '02-agenda'),
+    ('/my-services', '03-prestations'),
+    ('/add-service', '04-ajouter'),
+    ('/availability', '05-horaires'),
+    ('/earnings', '06-gains'),
+    ('/verification', '07-verification'),
+    ('/profile', '08-profil'),
+  ]);
 }

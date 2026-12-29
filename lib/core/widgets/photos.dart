@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../models/service.dart';
 import '../models/user.dart';
 import '../theme/app_colors.dart';
@@ -93,13 +94,35 @@ class Face extends StatelessWidget {
           : null,
       // une photo introuvable laisse voir les initiales
       onForegroundImageError: url?.isNotEmpty == true ? (_, __) {} : null,
-      child: Text(initials,
+      child: initials.trim().isEmpty
+          ? Icon(Icons.person, size: radius * 1.2, color: AppColors.primary)
+          : Text(initials,
           textScaler: TextScaler.noScaling,
           style: TextStyle(
               fontSize: radius * 0.68,
               letterSpacing: -0.5,
               fontWeight: FontWeight.w700,
               color: AppColors.primary)));
+}
+
+/// Sa propre photo, ou ses initiales en attendant, qui mène au profil.
+class MyFace extends StatelessWidget {
+  final User? user;
+  const MyFace(this.user, {super.key});
+  @override
+  Widget build(BuildContext context) => Semantics(
+      button: true,
+      label: 'Mon profil',
+      excludeSemantics: true,
+      child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => context.go('/profile'),
+          child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.primary, width: 2)),
+              child: Face.of(user, radius: 22))));
 }
 
 /// Les photos en plein écran, qu'on fait glisser et agrandit.

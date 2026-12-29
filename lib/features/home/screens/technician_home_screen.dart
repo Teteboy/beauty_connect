@@ -10,6 +10,7 @@ import '../../../core/providers/service_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/ui.dart';
 
 /// Accueil prestataire : la journée, ce qui attend une réponse, l'argent.
@@ -70,6 +71,8 @@ class _TechnicianHomeScreenState extends State<TechnicianHomeScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
                     children: [
                       Row(children: [
+                        MyFace(context.watch<AuthProvider>().user),
+                        const SizedBox(width: 12),
                         Expanded(
                             child: Text(
                                 loading
@@ -81,9 +84,9 @@ class _TechnicianHomeScreenState extends State<TechnicianHomeScreen> {
                                           '$n rendez-vous aujourd’hui',
                                       },
                                 style: const TextStyle(
-                                    fontSize: 28,
+                                    fontSize: 24,
                                     height: 1.12,
-                                    letterSpacing: -1,
+                                    letterSpacing: -0.8,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.primaryDark))),
                         IconButton(
