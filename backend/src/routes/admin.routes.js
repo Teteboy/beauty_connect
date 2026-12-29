@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { User, Booking, Service, Review, Verification, ContactRequest, sequelize } = require('../models');
+const { User, Booking, Service, Review, Verification, ContactRequest, Payment, Payout, Dispute, LedgerEntry } = require('../models');
 const { Op } = require('sequelize');
 const sections = require('../services/admin.sections');
 const { BookingError } = require('../services/booking.rules');
@@ -14,13 +14,19 @@ router.use(auth, admin);
 router.get('/overview', async (req, res) => {
   const today = new Date(Date.now() + 3600000);
   const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 6) - 3600000);
-  const [users, technicians, services, bookings, pendingVerifications, openRequests, recent] =
+  const [users, technicians, services, bookings, pendingVerifications, openRequests, recent,
+    openDisputes, refundsDue, payoutsDue, collected, owedToProviders] =
     await Promise.all([
       User.count({ where: { isDeleted: false } }), User.count({ where: { role: 'technician', isDeleted: false } }),
       Service.count(), Booking.count(),
       Verification.count({ where: { status: 'pending' } }),
       ContactRequest.count({ where: { handledAt: null } }),
       Booking.findAll({ where: { createdAt: { [Op.gte]: from } }, attributes: ['createdAt'], raw: true }),
+      Dispute.count({ where: { status: 'open' } }),
+      Payment.count({ where: { status: 'refund_due' } }),
+      Payout.count({ where: { status: 'requested' } }),
+      Payment.sum('amount', { where: { status: ['paid', 'refund_due', 'refunding'] } }),
+      LedgerEntry.sum('amount'),
     ]);
   const revenue = await Booking.sum('price', { where: { status: { [Op.in]: ['confirmed', 'completed'] } } });
   // bookings received on each of the last 7 days (Cameroon time)
@@ -29,7 +35,7 @@ router.get('/overview', async (req, res) => {
     const day = week.find((d) => d.day === new Date(b.createdAt.getTime() + 3600000).toISOString().slice(0, 10));
     if (day) day.total += 1;
   }
-  res.json({ users, technicians, services, bookings, pendingVerifications, openRequests, week, bookedValue: Number(revenue || 0), revenue: Number(revenue || 0) });
+  res.json({ users, technicians, services, bookings, pendingVerifications, openRequests, openDisputes, refundsDue, payoutsDue, collected: collected || 0, owedToProviders: owedToProviders || 0, week, bookedValue: Number(revenue || 0), revenue: Number(revenue || 0) });
 });
 
 router.get('/users', async (req, res) => {
@@ -90,15 +96,6 @@ router.get('/bookings', async (req, res) => {
     order: [['dateTime', 'DESC']], limit: 200
   });
   res.json({ bookings });
-});
-
-router.get('/finance', async (req, res) => {
-  const totals = await Booking.findAll({
-    attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
-      [sequelize.fn('SUM', sequelize.col('price')), 'total']],
-    group: ['status'], raw: true
-  });
-  res.json({ totals, bookingFeeXaf: 500 });
 });
 
 // Lists of the dashboard: /admin/{section}, one record, and a decision on it

@@ -44,7 +44,14 @@ module.exports = (sequelize, DataTypes) => {
     price: {
       type: DataTypes.DECIMAL(10, 2),
       allowNull: true
-    }
+    },
+    // booking fee, part of the price: none, unpaid, held, settled, refund_due or refunded
+    feeAmount: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    feeStatus: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' },
+    expiresAt: { type: DataTypes.DATE, allowNull: true }, // the fee must be paid before
+    endedBy: { type: DataTypes.STRING(20), allowNull: true }, // done, no_show, customer, technician, admin or expired
+    completedAt: { type: DataTypes.DATE, allowNull: true },
+    reminderSentAt: { type: DataTypes.DATE, allowNull: true }
   }, {
     timestamps: true
   });
@@ -68,6 +75,9 @@ module.exports = (sequelize, DataTypes) => {
       foreignKey: 'serviceId'
     });
 
+    Booking.hasMany(models.Payment, { foreignKey: 'bookingId', as: 'payments' });
+    Booking.hasOne(models.Dispute, { foreignKey: 'bookingId', as: 'dispute' });
+
     // Booking has one Review
     Booking.hasOne(models.Review, {
       foreignKey: 'bookingId',
@@ -77,6 +87,3 @@ module.exports = (sequelize, DataTypes) => {
 
   return Booking;
 };
-
-
-

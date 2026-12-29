@@ -1,7 +1,8 @@
 const { validationResult } = require('express-validator');
-const { Booking, User, Service } = require('../models');
+const { Booking, User, Service, Dispute, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const { assertTransition, withFreeSlot, BookingError } = require('../services/booking.rules');
+const money = require('../services/money');
 const { createNotification } = require('../utils/notification-helper');
 const { parseWallClock } = require('../utils/wall-clock');
 
@@ -128,6 +129,10 @@ exports.getBookingById = async (req, res) => {
     
     // Convert to plain object to avoid circular references
     const plainBooking = booking.get({ plain: true });
+    plainBooking.cancelTerms = money.cancelTerms(booking);
+    plainBooking.dispute = await Dispute.findOne({ where: { bookingId: booking.id } });
+    plainBooking.canDispute = Boolean(userId === booking.customerId && !plainBooking.dispute && booking.completedAt
+      && Date.now() - booking.completedAt.getTime() < money.DISPUTE_H * 3600000);
     
     res.status(200).json(plainBooking);
   } catch (error) {
@@ -160,7 +165,8 @@ exports.createBooking = async (req, res) => {
     // Get technician ID from service
     const technicianId = service.technicianId;
     
-    const autoApprove = process.env.AUTO_APPROVE_BOOKINGS !== 'false';
+    const fields = money.newBookingFields(service.price);
+    const autoApprove = fields.status === 'confirmed';
 
     // Create booking
     const booking = await withFreeSlot({ service, dateTime }, (transaction) => Booking.create({
@@ -170,11 +176,12 @@ exports.createBooking = async (req, res) => {
       dateTime,
       notes,
       price: service.price,
-      status: autoApprove ? 'confirmed' : 'pending'
+      ...fields
     }, { transaction }));
 
     // Create notification for technician
-    await createNotification(
+    // with a fee to pay, the provider hears about it once it is paid
+    if (fields.feeStatus !== 'unpaid') await createNotification(
       technicianId,
       autoApprove ? 'Nouvelle réservation confirmée' : 'Nouvelle demande de réservation',
       autoApprove ? `Une réservation pour « ${service.name} » a été confirmée automatiquement.` : `Vous avez une nouvelle demande pour « ${service.name} ».`,
@@ -238,15 +245,20 @@ exports.updateBookingStatus = async (req, res) => {
     if (!side && userRole !== 'admin') {
       return res.status(403).json({ message: 'Not authorized to update this booking' });
     }
-    assertTransition(booking, status, { role: userRole, side });
+    assertTransition(booking, status, { role: userRole, side, noShow: req.body.noShow === true });
     
     // Only if nobody changed it in the meantime
-    const [changed] = await Booking.update({ status }, { where: { id: booking.id, status: booking.status } });
-    if (!changed) throw new BookingError(409, 'This booking was just changed: reload it');
-    await booking.reload();
+    const noShow = status === 'cancelled' && req.body.noShow === true;
+    if (noShow && side !== 'technician') throw new BookingError(403, 'Seul le prestataire peut signaler une absence');
+    await sequelize.transaction(async (transaction) => {
+      const [changed] = await Booking.update({ status }, { where: { id: booking.id, status: booking.status, feeStatus: booking.feeStatus }, transaction });
+      if (!changed) throw new BookingError(409, 'Cette réservation vient de changer : rechargez-la');
+      await money.settle(booking, status === 'completed' ? 'done' : noShow ? 'no_show' : status === 'cancelled' ? side || 'admin' : null, transaction);
+      await booking.reload({ transaction });
+    });
     
     // Tell the other person
-    const label = { confirmed: 'confirmée', completed: 'terminée', cancelled: 'annulée' }[status];
+    const label = noShow ? 'marquée comme absence' : { confirmed: 'confirmée', completed: 'terminée', cancelled: 'annulée' }[status];
     for (const other of [booking.customerId, booking.technicianId].filter((x) => x !== userId)) {
       await createNotification(other, `Réservation ${label}`, `Votre réservation a été ${label}.`, 'booking', booking.id);
     }
@@ -334,8 +346,8 @@ exports.deleteBooking = async (req, res) => {
     }
     
     // Check if booking can be deleted
-    if (booking.status !== 'pending') {
-      return res.status(400).json({ message: 'Only pending bookings can be deleted' });
+    if (booking.status !== 'pending' || booking.feeStatus !== 'none') {
+      return res.status(400).json({ message: 'Only pending bookings without a payment can be deleted' });
     }
     
     // Delete booking

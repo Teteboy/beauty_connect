@@ -1,6 +1,7 @@
 // The lists of the admin dashboard. Every row has the same shape: { id, name, detail, city, status, amount?, role?, facts, actions }.
-const { AdminAction, Booking, ContactRequest, Service, User, Verification, sequelize } = require('../models');
+const { AdminAction, Booking, ContactRequest, Dispute, Payment, Payout, Service, User, Verification, sequelize } = require('../models');
 const { assertTransition, BookingError } = require('./booking.rules');
+const money = require('./money');
 const { createNotification } = require('../utils/notification-helper');
 
 const LIMIT = 500;
@@ -13,6 +14,11 @@ const xaf = (n) => `${new Intl.NumberFormat('fr-FR').format(Number(n))} CFA`;
 
 const ROLE = { customer: 'Client', technician: 'Prestataire', admin: 'Administration' };
 const BOOKING = { pending: 'En attente', confirmed: 'Confirmée', completed: 'Terminée', cancelled: 'Annulée' };
+const PAYMENT = { pending: 'En attente', paid: 'Payé', failed: 'Échoué', refund_due: 'À rembourser', refunding: 'Remboursement envoyé', refunded: 'Remboursé' };
+const PAYOUT = { requested: 'À verser', sending: 'Envoi en cours', paid: 'Versé', refused: 'Refusé' };
+const DISPUTE = { open: 'À examiner', customer: 'Résolu : client', provider: 'Résolu : prestataire' };
+const REASON = { not_done: 'Prestation non réalisée', not_as_described: 'Prestation non conforme', behaviour: 'Comportement', no_show_contested: 'Absence contestée', other: 'Autre motif' };
+const FEE = { none: 'Aucun', unpaid: 'Non payés', held: 'Payés, en réserve', settled: 'Répartis', refund_due: 'À rembourser', refunded: 'Remboursés' };
 const MODERATION = { published: 'Publié', correction: 'À corriger', suspended: 'Suspendu' };
 
 const userRow = (u) => {
@@ -28,6 +34,19 @@ const userRow = (u) => {
     actions: u.isSuspended ? ['Réactiver le compte'] : [
       ...(provider && file?.status === 'pending' ? ['Valider le dossier', 'Rejeter le dossier'] : []), 'Suspendre le compte'],
   };
+};
+
+/** Moves a row on only if it is still where the administrator saw it: a double click sends money once. */
+const claim = async (Model, row, from, to, transaction) => {
+  const [mine] = await Model.update({ status: to }, { where: { id: row.id, status: from }, transaction });
+  if (!mine) throw new BookingError(409, 'Déjà traité par quelqu’un d’autre');
+};
+
+const resolve = async (dispute, winner, { reason, transaction }) => {
+  await claim(Dispute, dispute, 'open', winner, transaction);
+  await Dispute.update({ resolution: reason, resolvedAt: new Date() }, { where: { id: dispute.id }, transaction });
+  if (winner === 'customer') await money.refundAfterDispute(dispute.booking, transaction);
+  return [[dispute.booking.customerId, dispute.booking.technicianId], 'Décision sur la contestation', reason];
 };
 
 const sections = {
@@ -75,7 +94,7 @@ const sections = {
     row: (b) => ({
       id: b.id, name: fullName(b.customer), detail: `${b.service?.name} · ${fullName(b.technician)} · ${when(b.dateTime)}`,
       city: b.technician?.location || '—', amount: Number(b.price), status: BOOKING[b.status],
-      facts: [['Rendez-vous', when(b.dateTime)], ['Réservé le', local(b.createdAt)], ['Prix', xaf(b.price)], ['Paiement', 'Non suivi par la plateforme']],
+      facts: [['Rendez-vous', when(b.dateTime)], ['Réservé le', local(b.createdAt)], ['Prix', xaf(b.price)], ['Frais de réservation', b.feeAmount ? `${xaf(b.feeAmount)} · ${FEE[b.feeStatus]}` : 'Aucun']],
       actions: ['pending', 'confirmed'].includes(b.status) ? ['Annuler la réservation'] : [],
     }),
     decide: {
@@ -83,8 +102,54 @@ const sections = {
         assertTransition(booking, 'cancelled', { role: 'admin', side: null });
         const [changed] = await Booking.update({ status: 'cancelled' }, { where: { id: booking.id, status: booking.status }, transaction });
         if (!changed) throw new BookingError(409, 'Cette réservation vient d’être modifiée');
+        await money.settle(booking, 'admin', transaction);
         return [[booking.customerId, booking.technicianId].filter((id) => id !== admin.id), 'Réservation annulée', `Annulée par BeautyConnect : ${reason}`];
       },
+    },
+  },
+  finance: {
+    find: (where, options) => Payment.findAll({ where, include: [{ model: User, as: 'user', attributes: PERSON }], ...options }),
+    row: (p) => ({
+      id: p.id, name: fullName(p.user), detail: p.kind === 'subscription' ? `Abonnement ${p.plan}` : 'Frais de réservation', city: p.phone, amount: p.amount, status: PAYMENT[p.status],
+      facts: [['Téléphone', p.phone], ['Demandé le', local(p.createdAt)], ['Payé le', p.paidAt ? local(p.paidAt) : '—'], ['Référence Campay', p.providerRef || '—'], ...(p.bookingId ? [['Réservation', p.bookingId]] : []), ...(p.problem ? [['Remarque', p.problem]] : [])],
+      actions: p.status === 'refund_due' ? ['Rembourser'] : p.status === 'refunding' && !p.refundRef ? ['Confirmer l’envoi vu dans Campay', 'Remettre à rembourser'] : [],
+    }),
+    decide: {
+      'Rembourser': async (p, { transaction }) => { await claim(Payment, p, 'refund_due', 'refunding', transaction); return { send: () => money.sendRefund(p.id) }; },
+      // only offered when Campay's answer was lost
+      'Confirmer l’envoi vu dans Campay': async (p, { transaction }) => { await money.refundDone(p, transaction); return [p.userId, 'Remboursement envoyé', `${p.amount} CFA ont été envoyés au ${p.phone}.`]; },
+      'Remettre à rembourser': async (p, { transaction }) => { await claim(Payment, p, 'refunding', 'refund_due', transaction); },
+    },
+  },
+  versements: {
+    find: (where, options) => Payout.findAll({ where, include: [{ model: User, as: 'user', attributes: PERSON }], ...options }),
+    row: (p) => ({
+      id: p.id, name: fullName(p.user), detail: `Versement vers ${p.phone}`, city: p.user?.location || '—', amount: p.amount, status: PAYOUT[p.status],
+      facts: [['Téléphone', p.phone], ['Demandé le', local(p.createdAt)], ['Référence Campay', p.providerRef || '—'], ...(p.problem ? [['Remarque', p.problem]] : [])],
+      actions: p.status === 'requested' ? ['Verser', 'Refuser le versement'] : p.status === 'sending' && !p.providerRef ? ['Confirmer l’envoi vu dans Campay', 'Remettre à verser'] : [],
+    }),
+    decide: {
+      'Verser': async (p, { transaction }) => { await claim(Payout, p, 'requested', 'sending', transaction); return { send: () => money.sendPayout(p.id) }; },
+      'Refuser le versement': async (p, { reason, transaction }) => { await claim(Payout, p, 'requested', 'refused', transaction); await money.refusePayout(p, transaction); return [p.userId, 'Versement refusé', `${reason}. La somme reste sur votre solde.`]; },
+      'Confirmer l’envoi vu dans Campay': async (p, { transaction }) => { await p.update({ status: 'paid', problem: null }, { transaction }); return [p.userId, 'Versement envoyé', `${p.amount} CFA ont été envoyés au ${p.phone}.`]; },
+      'Remettre à verser': async (p, { transaction }) => { await claim(Payout, p, 'sending', 'requested', transaction); },
+    },
+  },
+  litiges: {
+    find: (where, options) => Dispute.findAll({
+      where,
+      include: [{ model: User, as: 'openedBy', attributes: PERSON }, { model: Booking, as: 'booking', include: [{ model: Service, as: 'service', attributes: ['id', 'name'] }, { model: User, as: 'technician', attributes: PERSON }] }],
+      ...options,
+    }),
+    row: (d) => ({
+      id: String(d.id), name: REASON[d.category], detail: `${fullName(d.openedBy)} contre ${fullName(d.booking.technician)} · ${d.booking.service?.name}`, city: d.booking.technician?.location || '—',
+      amount: d.booking.feeAmount, status: DISPUTE[d.status],
+      facts: [['Rendez-vous', when(d.booking.dateTime)], ['Réservation', d.bookingId], ['Version du client', d.statement], ['Version du prestataire', d.answer || 'Pas encore de réponse'], ...(d.resolution ? [['Décision', d.resolution]] : [])],
+      actions: d.status === 'open' ? ['Donner raison au client', 'Donner raison au prestataire'] : [],
+    }),
+    decide: {
+      'Donner raison au client': (d, options) => resolve(d, 'customer', options),
+      'Donner raison au prestataire': (d, options) => resolve(d, 'provider', options),
     },
   },
   demandes: {
@@ -115,7 +180,7 @@ exports.has = (name) => Object.hasOwn(sections, name);
 exports.list = async (name) => (await sections[name].find({}, { order: NEWEST, limit: LIMIT })).map(sections[name].row);
 
 const one = async (name, id, options = {}) => {
-  if (name === 'reservations' ? !/^[0-9a-f-]{36}$/i.test(id) : !/^\d{1,9}$/.test(id)) return null;
+  if (['reservations', 'finance', 'versements'].includes(name) ? !/^[0-9a-f-]{36}$/i.test(id) : !/^\d{1,9}$/.test(id)) return null;
   return (await sections[name].find({ id }, options))[0] || null;
 };
 exports.get = async (name, id) => {
@@ -135,6 +200,7 @@ exports.decide = async (name, id, { admin, decision, reason }) => {
     await AdminAction.create({ adminId: admin.id, section: name, targetId: String(id), decision, reason }, { transaction });
     return result;
   });
-  if (notice) for (const userId of [notice[0]].flat()) await createNotification(userId, notice[1], notice[2], 'booking', String(id));
+  if (notice?.send) await notice.send();
+  else if (notice) for (const userId of [notice[0]].flat()) await createNotification(userId, notice[1], notice[2], 'booking', String(id));
   return exports.get(name, id);
 };
