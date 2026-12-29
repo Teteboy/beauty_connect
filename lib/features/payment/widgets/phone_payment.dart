@@ -139,7 +139,14 @@ class _PhonePaymentState extends State<PhonePayment> {
           onSubmitted: (_) => _pay(),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           decoration: InputDecoration(
-              prefixText: '+237  ',
+              prefixIcon: const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 8, 0),
+                  child: Text('+237',
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textMedium))),
+              prefixIconConstraints: const BoxConstraints(),
               hintText: '6 77 12 34 56',
               errorText: _error,
               errorMaxLines: 3)),
