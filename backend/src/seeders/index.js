@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const { sequelize } = require('../models');
 
 // This empties the database
@@ -16,7 +18,6 @@ const notificationSeeder = require('./05-notification-seeder');
 const reviewSeeder = require('./06-review-seeder');
 const deviceTokenSeeder = require('./07-device-token-seeder');
 const notificationSettingSeeder = require('./08-notification-setting-seeder');
-const serviceImageSeeder = require('./09-service-image-seeder');
 
 async function seedDatabase() {
   try {
@@ -36,9 +37,12 @@ async function seedDatabase() {
     await serviceSeeder.up(sequelize.getQueryInterface(), sequelize);
     console.log('✓ Services seeded');
     
-    console.log('Seeding service images...');
-    await serviceImageSeeder.up(sequelize.getQueryInterface(), sequelize);
-    console.log('✓ Service images seeded');
+    // The few demo pictures are the app's own licensed photographs (assets/photos/README.md)
+    const uploads = path.join(__dirname, '..', '..', 'uploads', 'images');
+    fs.mkdirSync(uploads, { recursive: true });
+    for (const name of ['hair', 'together', 'nails']) {
+      fs.copyFileSync(path.join(__dirname, '..', '..', '..', 'assets', 'photos', `${name}.jpg`), path.join(uploads, `demo-${name}.jpg`));
+    }
     
     console.log('Seeding bookings...');
     await bookingSeeder.up(sequelize.getQueryInterface(), sequelize);
