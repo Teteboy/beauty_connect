@@ -55,6 +55,24 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
+    // deleted accounts keep their row (past bookings point to it) without personal data
+    isDeleted: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
+    // set by an administrator: the person cannot sign in and their services are hidden
+    isSuspended: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
+    // raised when the password changes: older sessions stop working
+    tokenVersion: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0
+    },
     resetToken: {
       type: DataTypes.STRING,
       allowNull: true
@@ -133,6 +151,12 @@ module.exports = (sequelize, DataTypes) => {
       foreignKey: 'technicianId'
     });
 
+    // User has one verification file (if they're a technician)
+    User.hasOne(models.Verification, {
+      foreignKey: 'userId',
+      as: 'verification'
+    });
+
     // User has one notification setting
     User.hasOne(models.NotificationSetting, {
       foreignKey: 'userId'
@@ -146,14 +170,3 @@ module.exports = (sequelize, DataTypes) => {
 
   return User;
 };
-
-
-
-
-
-
-
-
-
-
-

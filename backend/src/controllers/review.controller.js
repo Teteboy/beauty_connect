@@ -19,6 +19,7 @@ exports.getAllReviews = async (req, res) => {
         {
           model: Booking,
           as: 'booking',
+          attributes: ['id', 'serviceId', 'dateTime'],
           include: [
             {
               model: Service,
@@ -57,6 +58,7 @@ exports.getReviewById = async (req, res) => {
         {
           model: Booking,
           as: 'booking',
+          attributes: ['id', 'serviceId', 'dateTime'],
           include: [
             {
               model: Service,
@@ -136,6 +138,7 @@ exports.createReview = async (req, res) => {
         {
           model: Booking,
           as: 'booking',
+          attributes: ['id', 'serviceId', 'dateTime'],
           include: [
             {
               model: Service,
@@ -202,6 +205,7 @@ exports.updateReview = async (req, res) => {
         {
           model: Booking,
           as: 'booking',
+          attributes: ['id', 'serviceId', 'dateTime'],
           include: [
             {
               model: Service,
@@ -272,6 +276,7 @@ exports.getTechnicianReviews = async (req, res) => {
         {
           model: Booking,
           as: 'booking',
+          attributes: ['id', 'serviceId', 'dateTime'],
           include: [
             {
               model: Service,

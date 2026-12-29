@@ -1,8 +1,8 @@
 const express = require('express');
+require('express-async-errors'); // errors in async routes reach the handler below instead of hanging the request
 const cors = require('cors');
 const morgan = require('morgan');
 const path = require('path');
-const { sequelize } = require('./models');
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
@@ -19,14 +19,18 @@ const availabilityRoutes = require('./routes/availability.routes');
 const verificationRoutes = require('./routes/verification.routes');
 const subscriptionRoutes = require('./routes/subscription.routes');
 const settingsRoutes = require('./routes/settings.routes');
+const contactRoutes = require('./routes/contact.routes');
 const adminRoutes = require('./routes/admin.routes');
 
 const app = express();
 
+// Number of proxies in front of the API (nginx = 1), so that limits see the client's address
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
+
 // Middleware
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
-app.use(morgan('dev'));
+if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
 // Static file serving for uploaded images
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
@@ -46,6 +50,7 @@ app.use('/api/availability', availabilityRoutes);
 app.use('/api/verification', verificationRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/contact', contactRoutes);
 app.use('/api/admin', adminRoutes);
 
 // Root route
@@ -53,8 +58,15 @@ app.get('/', (req, res) => {
   res.json({ message: 'Welcome to BeautyConnect API' });
 });
 
+app.use((req, res) => res.status(404).json({ message: 'Not found' }));
+
 // Error handling middleware
 app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  // malformed JSON, body too large, an id of the wrong type…
+  const badId = err.name === 'SequelizeDatabaseError' && err.parent?.code === '22P02';
+  const status = badId ? 400 : err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status < 500) return res.status(status).json({ message: 'Invalid request' });
   console.error(err.stack);
   res.status(500).json({
     message: 'Something went wrong!',
@@ -63,9 +75,3 @@ app.use((err, req, res, next) => {
 });
 
 module.exports = app;
-
-
-
-
-
-

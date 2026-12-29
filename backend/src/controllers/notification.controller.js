@@ -11,7 +11,7 @@ exports.getNotifications = async (req, res) => {
       order: [['createdAt', 'DESC']]
     });
     
-    res.json(notifications);
+    res.json({ success: true, data: notifications });
   } catch (error) {
     console.error('Error fetching notifications:', error);
     res.status(500).json({ message: 'Server error' });
@@ -35,7 +35,7 @@ exports.markAsRead = async (req, res) => {
     notification.isRead = true;
     await notification.save();
     
-    res.json(notification);
+    res.json({ success: true, data: notification });
   } catch (error) {
     console.error('Error marking notification as read:', error);
     res.status(500).json({ message: 'Server error' });
@@ -52,7 +52,7 @@ exports.markAllAsRead = async (req, res) => {
       { where: { userId, isRead: false } }
     );
     
-    res.json({ message: 'All notifications marked as read' });
+    res.json({ success: true, message: 'All notifications marked as read' });
   } catch (error) {
     console.error('Error marking all notifications as read:', error);
     res.status(500).json({ message: 'Server error' });
@@ -75,7 +75,7 @@ exports.deleteNotification = async (req, res) => {
     
     await notification.destroy();
     
-    res.json({ message: 'Notification deleted successfully' });
+    res.json({ success: true, message: 'Notification deleted successfully' });
   } catch (error) {
     console.error('Error deleting notification:', error);
     res.status(500).json({ message: 'Server error' });
@@ -102,7 +102,7 @@ exports.getSettings = async (req, res) => {
       });
     }
     
-    res.json(settings);
+    res.json({ success: true, data: settings });
   } catch (error) {
     console.error('Error fetching notification settings:', error);
     res.status(500).json({ message: 'Server error' });
@@ -143,7 +143,7 @@ exports.updateSettings = async (req, res) => {
       await settings.save();
     }
     
-    res.json(settings);
+    res.json({ success: true, data: settings });
   } catch (error) {
     console.error('Error updating notification settings:', error);
     res.status(500).json({ message: 'Server error' });
@@ -189,7 +189,7 @@ exports.registerDevice = async (req, res) => {
       });
     }
     
-    res.json({ message: 'Device registered successfully' });
+    res.json({ success: true, message: 'Device registered successfully' });
   } catch (error) {
     console.error('Error registering device:', error);
     res.status(500).json({ message: 'Server error' });
@@ -207,7 +207,7 @@ exports.unregisterDevice = async (req, res) => {
     
     // Find the device token
     const deviceTokenRecord = await DeviceToken.findOne({
-      where: { token: deviceToken }
+      where: { token: deviceToken, userId: req.user.id }
     });
     
     if (deviceTokenRecord) {
@@ -216,15 +216,9 @@ exports.unregisterDevice = async (req, res) => {
       await deviceTokenRecord.save();
     }
     
-    res.json({ message: 'Device unregistered successfully' });
+    res.json({ success: true, message: 'Device unregistered successfully' });
   } catch (error) {
     console.error('Error unregistering device:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };
-
-
-
-
-
-

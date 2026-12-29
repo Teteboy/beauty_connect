@@ -13,6 +13,8 @@ router.get('/status', auth, async (req, res) => {
 router.post('/', auth, async (req, res) => {
   try {
     const documents = Array.isArray(req.body.documents) ? req.body.documents : [];
+    if (req.user.role !== 'technician') return res.status(403).json({ message: 'Only providers can be verified' });
+    if (!documents.length || documents.length > 10) return res.status(400).json({ message: 'Send 1 to 10 documents' });
     const [v] = await Verification.upsert({
       userId: req.user.id,
       documents,

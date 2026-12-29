@@ -1,8 +1,9 @@
 const { validationResult } = require('express-validator');
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const { User } = require('../models');
+const { User, Booking, Service, Review, DeviceToken, Verification } = require('../models');
+const { PUBLIC_USER, ownUser } = require('../utils/public-user');
+const { sendMail } = require('../utils/mailer');
 const { Op } = require('sequelize');
 
 const generateToken = (user) => {
@@ -10,7 +11,8 @@ const generateToken = (user) => {
     { 
       id: user.id, 
       email: user.email,
-      role: user.role 
+      role: user.role,
+      v: user.tokenVersion
     },
     process.env.JWT_SECRET,
     { expiresIn: '7d' }
@@ -49,9 +51,7 @@ exports.register = async (req, res) => {
     // Generate token
     const token = generateToken(user);
     
-    // Return user data without password
-    const userData = { ...user.get() };
-    delete userData.password;
+    const userData = ownUser(user);
     
     res.status(201).json({
       message: 'User registered successfully',
@@ -86,12 +86,14 @@ exports.login = async (req, res) => {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
     
+    if (user.isSuspended) {
+      return res.status(403).json({ message: 'Compte suspendu' });
+    }
+    
     // Generate token
     const token = generateToken(user);
     
-    // Return user data without password
-    const userData = { ...user.get() };
-    delete userData.password;
+    const userData = ownUser(user);
     
     res.status(200).json({
       message: 'Login successful',
@@ -106,12 +108,9 @@ exports.login = async (req, res) => {
 
 exports.getProfile = async (req, res) => {
   try {
-    // User is already attached to req by auth middleware
-    const user = req.user;
+    const user = req.account;
     
-    // Return user data without password
-    const userData = { ...user.get() };
-    delete userData.password;
+    const userData = ownUser(user);
     
     res.status(200).json(userData);
   } catch (error) {
@@ -130,9 +129,6 @@ exports.updateProfile = async (req, res) => {
     
     const userId = req.user.id;
     const { firstName, lastName, phone, location, bio, specialty, profileImage } = req.body;
-    
-    console.log('Update profile request:', req.body);
-    console.log('User ID:', userId);
     
     // Find the user by ID to get a proper Sequelize instance
     const user = await User.findByPk(userId);
@@ -155,11 +151,7 @@ exports.updateProfile = async (req, res) => {
     
     await user.update(updateData);
     
-    // Return updated user data without password
-    const userData = { ...user.get() };
-    delete userData.password;
-    delete userData.resetToken;
-    delete userData.resetTokenExpiry;
+    const userData = ownUser(user);
     
     res.status(200).json({
       success: true,
@@ -170,8 +162,7 @@ exports.updateProfile = async (req, res) => {
     console.error('Update profile error:', error);
     res.status(500).json({ 
       success: false,
-      message: 'Server error while updating profile',
-      error: error.message 
+      message: 'Server error while updating profile'
     });
   }
 };
@@ -184,7 +175,7 @@ exports.changePassword = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
     
-    const user = req.user;
+    const user = req.account;
     const { currentPassword, newPassword } = req.body;
     
     // Check current password
@@ -195,10 +186,12 @@ exports.changePassword = async (req, res) => {
     
     // Update password
     user.password = newPassword;
+    user.tokenVersion += 1; // signs the other devices out
     await user.save();
     
     res.status(200).json({
-      message: 'Password changed successfully'
+      message: 'Password changed successfully',
+      token: generateToken(user)
     });
   } catch (error) {
     console.error('Change password error:', error);
@@ -211,8 +204,8 @@ exports.getTechnicians = async (req, res) => {
   try {
     // Find all users with role 'technician'
     const technicians = await User.findAll({
-      where: { role: 'technician' },
-      attributes: { exclude: ['password', 'resetToken', 'resetTokenExpiry'] }
+      where: { role: 'technician', isDeleted: false, isSuspended: false },
+      attributes: PUBLIC_USER
     });
     
     res.status(200).json(technicians);
@@ -229,7 +222,7 @@ exports.getUserById = async (req, res) => {
     
     // Find user by ID
     const user = await User.findByPk(id, {
-      attributes: { exclude: ['password', 'resetToken', 'resetTokenExpiry'] }
+      attributes: PUBLIC_USER
     });
     
     if (!user) {
@@ -243,111 +236,27 @@ exports.getUserById = async (req, res) => {
   }
 };
 
-// Update user
-exports.updateUser = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user.id;
-    
-    // Only allow users to update their own profile unless they're an admin
-    if (userId !== parseInt(id) && req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Not authorized to update this user' });
-    }
-    
-    // Find user
-    const user = await User.findByPk(id);
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    
-    // Update user fields
-    const updatedUser = await user.update(req.body);
-    
-    // Return updated user without password
-    const userData = { ...updatedUser.get() };
-    delete userData.password;
-    
-    res.status(200).json(userData);
-  } catch (error) {
-    console.error('Update user error:', error);
-    res.status(500).json({ message: 'Server error while updating user' });
-  }
-};
+const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+const RESET_MINUTES = 60;
 
-// Delete user
-exports.deleteUser = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user.id;
-    
-    // Only allow users to delete their own account unless they're an admin
-    if (userId !== parseInt(id) && req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Not authorized to delete this user' });
-    }
-    
-    // Find user
-    const user = await User.findByPk(id);
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    
-    // Delete user
-    await user.destroy();
-    
-    res.status(200).json({ message: 'User deleted successfully' });
-  } catch (error) {
-    console.error('Delete user error:', error);
-    res.status(500).json({ message: 'Server error while deleting user' });
-  }
-};
-
-exports.getAllUsers = async (req, res) => {
-  try {
-    // Check if user is admin
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Not authorized to access this resource' });
-    }
-    
-    // Get all users
-    const users = await User.findAll({
-      attributes: { exclude: ['password'] }
-    });
-    
-    res.status(200).json(users);
-  } catch (error) {
-    console.error('Get all users error:', error);
-    res.status(500).json({ message: 'Server error while fetching users' });
-  }
-};
-
-// Forgot password
+// Forgot password. The answer is the same whether or not the address has an account.
 exports.forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
-    
-    // Find user
-    const user = await User.findOne({ where: { email } });
-    if (!user) {
-      return res.status(404).json({ message: 'User not found with this email' });
+    const user = await User.findOne({ where: { email: req.body.email } });
+    let resetToken;
+    if (user) {
+      resetToken = crypto.randomBytes(24).toString('hex');
+      await user.update({ resetToken: hashToken(resetToken), resetTokenExpiry: new Date(Date.now() + RESET_MINUTES * 60000) });
+      const link = process.env.RESET_URL ? `${process.env.RESET_URL}?token=${resetToken}` : null;
+      await sendMail({
+        to: user.email,
+        subject: 'BeautyConnect — réinitialisation du mot de passe',
+        text: `Bonjour ${user.firstName},\n\n${link ? `Choisissez un nouveau mot de passe : ${link}` : `Votre code de réinitialisation : ${resetToken}`}\n\nIl est valable ${RESET_MINUTES} minutes. Si vous n'avez rien demandé, ignorez ce message.`,
+      });
     }
-    
-    // Generate reset token
-    const resetToken = generateResetToken();
-    const resetTokenExpiry = Date.now() + 3600000; // 1 hour
-    
-    // Update user with reset token
-    user.resetToken = resetToken;
-    user.resetTokenExpiry = resetTokenExpiry;
-    await user.save();
-    
-    // In a real application, you would send an email with the reset link
-    // For now, we'll just return the token in the response
-    console.log(`Reset token for ${email}: ${resetToken}`);
-    
     res.status(200).json({
-      message: 'Password reset link sent to your email',
-      // In development, return the token for testing
-      resetToken: process.env.NODE_ENV === 'development' ? resetToken : undefined
+      message: 'If this address has an account, a reset message has been sent',
+      resetToken: process.env.NODE_ENV === 'development' ? resetToken : undefined,
     });
   } catch (error) {
     console.error('Forgot password error:', error);
@@ -355,39 +264,57 @@ exports.forgotPassword = async (req, res) => {
   }
 };
 
-// Reset password
+// Reset password: the token works once
 exports.resetPassword = async (req, res) => {
   try {
-    const { token, password } = req.body;
-    
-    // Find user with this reset token and token not expired
-    const user = await User.findOne({
-      where: {
-        resetToken: token,
-        resetTokenExpiry: { [Op.gt]: Date.now() }
-      }
-    });
-    
-    if (!user) {
-      return res.status(400).json({ message: 'Invalid or expired reset token' });
-    }
-    
-    // Update password
-    user.password = password; // Will be hashed by model hook
-    user.resetToken = null;
-    user.resetTokenExpiry = null;
-    await user.save();
-    
-    // Generate new JWT token
-    const authToken = generateToken(user);
-    
-    res.status(200).json({
-      message: 'Password reset successful',
-      token: authToken
-    });
+    const user = await User.findOne({ where: { resetToken: hashToken(req.body.token), resetTokenExpiry: { [Op.gt]: new Date() } } });
+    if (!user) return res.status(400).json({ message: 'Invalid or expired reset token' });
+    await user.update({ password: req.body.password, tokenVersion: user.tokenVersion + 1, resetToken: null, resetTokenExpiry: null });
+    res.status(200).json({ message: 'Password reset successful', token: generateToken(user) });
   } catch (error) {
     console.error('Reset password error:', error);
     res.status(500).json({ message: 'Server error during password reset' });
+  }
+};
+
+// Figures shown on the profile screen
+exports.getProfileStats = async (req, res) => {
+  try {
+    const { id, role } = req.user;
+    const mine = role === 'technician' ? { technicianId: id } : { customerId: id };
+    const [bookings, completed, services, reviews, average] = await Promise.all([
+      Booking.count({ where: mine }),
+      Booking.count({ where: { ...mine, status: 'completed' } }),
+      role === 'technician' ? Service.count({ where: { technicianId: id } }) : 0,
+      Review.count({ where: mine }),
+      role === 'technician' ? Review.aggregate('rating', 'avg', { where: mine, dataType: 'float' }) : null,
+    ]);
+    res.json({ bookings, completed, services, reviews, ratingAvg: average === null ? null : Number(average) });
+  } catch (error) {
+    console.error('Profile stats error:', error);
+    res.status(500).json({ message: 'Server error while fetching profile stats' });
+  }
+};
+
+// Delete my account. Past bookings and reviews concern the other person too, so the row stays but nothing personal does.
+exports.deleteAccount = async (req, res) => {
+  try {
+    const user = req.account;
+    const mine = { [Op.or]: [{ customerId: user.id }, { technicianId: user.id }] };
+    const open = await Booking.count({ where: { ...mine, status: ['pending', 'confirmed'] } });
+    if (open) return res.status(409).json({ message: 'Cancel or complete your open bookings first' });
+    await DeviceToken.destroy({ where: { userId: user.id } });
+    await Verification.destroy({ where: { userId: user.id } });
+    await Service.update({ isAvailable: false }, { where: { technicianId: user.id } });
+    await user.update({
+      firstName: 'Compte', lastName: 'supprimé', email: `deleted-${user.id}-${crypto.randomBytes(6).toString('hex')}@deleted.invalid`,
+      password: crypto.randomBytes(32).toString('hex'), phone: null, location: null, bio: null, profileImage: null, specialty: null,
+      isVerified: false, isDeleted: true, tokenVersion: user.tokenVersion + 1, resetToken: null, resetTokenExpiry: null,
+    });
+    res.json({ message: 'Account deleted' });
+  } catch (error) {
+    console.error('Delete account error:', error);
+    res.status(500).json({ message: 'Server error while deleting the account' });
   }
 };
 
@@ -396,16 +323,18 @@ exports.getUsersByRole = async (req, res) => {
   try {
     const { role } = req.query;
     
-    if (!role) {
-      return res.status(400).json({ message: 'Role parameter is required' });
+    if (!['customer', 'technician'].includes(role)) {
+      return res.status(400).json({ message: 'Role must be customer or technician' });
     }
 
     const users = await User.findAll({
       where: { 
         role: role,
+        isDeleted: false,
+        isSuspended: false,
         id: { [Op.ne]: req.user.id } // Exclude current user
       },
-      attributes: { exclude: ['password', 'resetToken', 'resetTokenExpiry'] }
+      attributes: PUBLIC_USER
     });
 
     res.json({ users });
@@ -414,12 +343,3 @@ exports.getUsersByRole = async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 };
-
-
-
-
-
-
-
-
-

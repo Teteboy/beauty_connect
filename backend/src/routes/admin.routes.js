@@ -1,7 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const { User, Booking, Service, Review, Verification, sequelize } = require('../models');
+const { User, Booking, Service, Review, Verification, ContactRequest, sequelize } = require('../models');
 const { Op } = require('sequelize');
+const sections = require('../services/admin.sections');
+const { BookingError } = require('../services/booking.rules');
+const { ownUser } = require('../utils/public-user');
 const auth = require('../middleware/auth.middleware');
 const admin = require('../middleware/admin.middleware');
 
@@ -9,14 +12,24 @@ router.use(auth, admin);
 
 // Vue d'ensemble du tableau de bord
 router.get('/overview', async (req, res) => {
-  const [users, technicians, services, bookings, pendingVerifications] =
+  const today = new Date(Date.now() + 3600000);
+  const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 6) - 3600000);
+  const [users, technicians, services, bookings, pendingVerifications, openRequests, recent] =
     await Promise.all([
-      User.count(), User.count({ where: { role: 'technician' } }),
+      User.count({ where: { isDeleted: false } }), User.count({ where: { role: 'technician', isDeleted: false } }),
       Service.count(), Booking.count(),
       Verification.count({ where: { status: 'pending' } }),
+      ContactRequest.count({ where: { handledAt: null } }),
+      Booking.findAll({ where: { createdAt: { [Op.gte]: from } }, attributes: ['createdAt'], raw: true }),
     ]);
   const revenue = await Booking.sum('price', { where: { status: { [Op.in]: ['confirmed', 'completed'] } } });
-  res.json({ users, technicians, services, bookings, pendingVerifications, revenue: revenue || 0 });
+  // bookings received on each of the last 7 days (Cameroon time)
+  const week = Array.from({ length: 7 }, (_, i) => ({ day: new Date(from.getTime() + i * 86400000 + 3600000).toISOString().slice(0, 10), total: 0 }));
+  for (const b of recent) {
+    const day = week.find((d) => d.day === new Date(b.createdAt.getTime() + 3600000).toISOString().slice(0, 10));
+    if (day) day.total += 1;
+  }
+  res.json({ users, technicians, services, bookings, pendingVerifications, openRequests, week, bookedValue: Number(revenue || 0), revenue: Number(revenue || 0) });
 });
 
 router.get('/users', async (req, res) => {
@@ -32,7 +45,7 @@ router.get('/users', async (req, res) => {
   }
   const users = await User.findAll({
     where,
-    attributes: { exclude: ['password', 'resetToken', 'resetTokenExpiry'] },
+    attributes: { exclude: ['password', 'resetToken', 'resetTokenExpiry', 'tokenVersion'] },
     order: [['createdAt', 'DESC']], limit: 200
   });
   res.json({ users });
@@ -42,7 +55,7 @@ router.put('/users/:id/verify', async (req, res) => {
   const user = await User.findByPk(req.params.id);
   if (!user) return res.status(404).json({ message: 'Not found' });
   await user.update({ isVerified: req.body.isVerified !== false });
-  res.json({ user });
+  res.json({ user: ownUser(user) });
 });
 
 router.get('/verifications', async (req, res) => {
@@ -57,11 +70,10 @@ router.get('/verifications', async (req, res) => {
 router.put('/verifications/:id', async (req, res) => {
   const v = await Verification.findByPk(req.params.id);
   if (!v) return res.status(404).json({ message: 'Not found' });
-  const status = req.body.status; // approved | rejected
+  const { status } = req.body;
+  if (!['approved', 'rejected'].includes(status)) return res.status(400).json({ message: 'Status must be approved or rejected' });
   await v.update({ status, reviewedById: req.user.id, reviewedAt: new Date(), notes: req.body.notes || v.notes });
-  if (status === 'approved') {
-    await User.update({ isVerified: true }, { where: { id: v.userId } });
-  }
+  await User.update({ isVerified: status === 'approved' }, { where: { id: v.userId } });
   res.json({ verification: v });
 });
 
@@ -87,6 +99,31 @@ router.get('/finance', async (req, res) => {
     group: ['status'], raw: true
   });
   res.json({ totals, bookingFeeXaf: 500 });
+});
+
+// Lists of the dashboard: /admin/{section}, one record, and a decision on it
+const known = (req, res, next) => (sections.has(req.params.section) ? next() : res.status(404).json({ message: 'Not found' }));
+
+router.get('/:section', known, async (req, res) => {
+  res.json({ data: await sections.list(req.params.section) });
+});
+
+router.get('/:section/:id', known, async (req, res) => {
+  const data = await sections.get(req.params.section, req.params.id);
+  if (!data) return res.status(404).json({ message: 'Not found' });
+  res.json({ data });
+});
+
+router.patch('/:section/:id', known, async (req, res) => {
+  const reason = String(req.body.reason || '').trim();
+  const decision = String(req.body.decision || '');
+  if (reason.length < 3) return res.status(400).json({ message: 'Un motif est obligatoire' });
+  try {
+    res.json({ data: await sections.decide(req.params.section, req.params.id, { admin: req.user, decision, reason }) });
+  } catch (error) {
+    if (error instanceof BookingError) return res.status(error.status).json({ message: error.message });
+    throw error;
+  }
 });
 
 module.exports = router;
