@@ -59,8 +59,6 @@ class User {
             : DateTime.now(),
       );
     } catch (e) {
-      print('Error parsing User JSON: $e');
-      print('JSON data: $json');
       rethrow;
     }
   }

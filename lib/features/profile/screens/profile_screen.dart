@@ -180,21 +180,15 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ],
                         _MenuItem(
-                          title: 'Méthodes de paiement',
-                          subtitle: 'Concept · À venir',
+                          title: 'Paiements',
+                          subtitle: 'Payés, en attente et remboursés',
                           onTap: () => context.push('/payment-methods'),
                         ),
                         if (user.role == 'technician')
                           _MenuItem(
-                            title: 'Gains et reversements',
-                            subtitle: 'Concept · À venir',
+                            title: 'Gains',
+                            subtitle: 'Solde et versements',
                             onTap: () => context.push('/earnings'),
-                          )
-                        else
-                          _MenuItem(
-                            title: 'Pensé pour vous',
-                            subtitle: 'Recommandations · Concept',
-                            onTap: () => context.push('/recommendations'),
                           ),
                         _MenuItem(
                           title: 'Notifications',

@@ -51,24 +51,18 @@ class BookingProvider with ChangeNotifier {
 
     try {
       final response = await ApiService.get('/bookings');
-      print('Bookings response type: ${response.runtimeType}');
-      print('Bookings response: $response');
 
       if (response is List) {
         _bookings = response
             .map((json) => Booking.fromJson(json as Map<String, dynamic>))
             .toList();
         _customerBookings = _bookings;
-        print('Parsed ${_bookings.length} bookings');
       } else {
-        print(
-            'Invalid bookings response format - expected List, got ${response.runtimeType}');
         _error = 'Invalid response format';
         _bookings = [];
         _customerBookings = [];
       }
     } catch (e) {
-      print('Error fetching bookings: $e');
       _error = 'Failed to fetch bookings: $e';
       _bookings = [];
       _customerBookings = [];
@@ -86,24 +80,20 @@ class BookingProvider with ChangeNotifier {
     try {
       final response =
           await ApiService.get('/bookings/technician/$technicianId');
-      print('Technician bookings response type: ${response.runtimeType}');
-      print('Technician bookings response: $response');
 
       if (response is List) {
         _bookings = response
             .map((json) => Booking.fromJson(json as Map<String, dynamic>))
+            // un client qui n'a pas payé ses frais n'a encore rien réservé
+            .where((b) => b.feeStatus != 'unpaid')
             .toList();
         _technicianBookings = _bookings;
-        print('Parsed ${_bookings.length} technician bookings');
       } else {
-        print(
-            'Invalid technician bookings response format - expected List, got ${response.runtimeType}');
         _error = 'Invalid response format';
         _bookings = [];
         _technicianBookings = [];
       }
     } catch (e) {
-      print('Error fetching technician bookings: $e');
       _error = 'Failed to fetch technician bookings: $e';
       _bookings = [];
       _technicianBookings = [];
@@ -133,9 +123,12 @@ class BookingProvider with ChangeNotifier {
 
   /// Message du serveur (« Cet horaire est déjà réservé… ») sans son préfixe.
   static String _message(Object e) =>
-      e.toString().replaceFirst('Exception: ', '');
+      e.toString().startsWith('Exception: Network error')
+          ? 'Connexion impossible. Réessayez.'
+          : e.toString().replaceFirst('Exception: ', '');
 
-  Future<bool> createBooking({
+  /// La réservation créée, ou null (voir [error]).
+  Future<Booking?> createBooking({
     required int serviceId,
     required DateTime dateTime,
     String? notes,
@@ -157,22 +150,22 @@ class BookingProvider with ChangeNotifier {
         final newBooking = Booking.fromJson(response['booking']);
         _customerBookings.add(newBooking);
         _bookings = _customerBookings;
-        return true;
+        return newBooking;
       } else {
-        _error = response is Map ? response['message'] : null ??
-            'Failed to create booking';
-        return false;
+        _error = 'Réservation impossible. Réessayez.';
+        return null;
       }
     } catch (e) {
       _error = _message(e);
-      return false;
+      return null;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  Future<bool> updateBookingStatus(String bookingId, String status) async {
+  Future<bool> updateBookingStatus(String bookingId, String status,
+      {bool noShow = false}) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -180,6 +173,7 @@ class BookingProvider with ChangeNotifier {
     try {
       final response = await ApiService.put('/bookings/$bookingId/status', {
         'status': status,
+        if (noShow) 'noShow': true,
       });
 
       // Backend returns booking data directly with message, not wrapped in success/data
@@ -268,7 +262,6 @@ class BookingProvider with ChangeNotifier {
   Future<Booking?> fetchBookingById(String bookingId) async {
     try {
       final response = await ApiService.get('/bookings/$bookingId');
-      print('Booking by ID response: $response');
 
       // Backend returns booking data directly, not wrapped in success/data
       if (response is Map<String, dynamic>) {
@@ -276,7 +269,6 @@ class BookingProvider with ChangeNotifier {
       }
       return null;
     } catch (e) {
-      print('Error fetching booking by ID: $e');
       _error = 'Failed to fetch booking: $e';
       notifyListeners();
       return null;

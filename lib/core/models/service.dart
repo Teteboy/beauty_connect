@@ -60,8 +60,6 @@ class Service {
             : DateTime.now(),
       );
     } catch (e) {
-      print('Error parsing Service JSON: $e');
-      print('JSON data: $json');
       rethrow;
     }
   }

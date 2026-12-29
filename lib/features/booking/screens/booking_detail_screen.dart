@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/providers/booking_provider.dart';
-import '../../../core/providers/auth_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/models/booking.dart';
-import '../../../core/models/user.dart';
-import '../../../core/models/service.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/booking_provider.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/payment_service.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/widgets/custom_button.dart';
-import '../../../core/widgets/status_badge.dart';
-import '../../services/widgets/service_card.dart';
+import '../../../core/widgets/ui.dart';
+import '../../dispute/screens/dispute_screen.dart';
+import '../widgets/cancel_sheet.dart';
 import '../widgets/reschedule_sheet.dart';
-import '../../../core/utils/navigation.dart';
 
+/// Un rendez-vous : où il en est, et la seule chose à faire maintenant.
 class BookingDetailScreen extends StatefulWidget {
   final String bookingId;
   const BookingDetailScreen({super.key, required this.bookingId});
@@ -24,353 +26,303 @@ class BookingDetailScreen extends StatefulWidget {
 
 class _BookingDetailScreenState extends State<BookingDetailScreen> {
   Booking? _booking;
-  bool _isLoading = true;
-  String? _error;
+  bool _failed = false;
+  bool _busy = false;
+
   @override
   void initState() {
     super.initState();
-    _loadBooking();
+    _load();
   }
 
-  void _loadBooking() async {
-    try {
-      final booking = await context
-          .read<BookingProvider>()
-          .fetchBookingById(widget.bookingId);
-      if (mounted)
-        setState(() {
-          _booking = booking;
-          _isLoading = false;
-          _error = booking == null ? 'Réservation introuvable' : null;
-        });
-    } catch (_) {
-      if (mounted)
-        setState(() {
-          _error = 'Impossible de charger la réservation';
-          _isLoading = false;
-        });
-    }
-  }
-
-  void _updateBookingStatus(String status) async {
-    if (_booking == null) return;
-    final success = await context
+  Future<void> _load() async {
+    final booking = await context
         .read<BookingProvider>()
-        .updateBookingStatus(_booking!.id, status);
+        .fetchBookingById(widget.bookingId);
     if (!mounted) return;
-    if (success) setState(() => _booking = _booking!.copyWith(status: status));
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(success
-            ? 'Réservation mise à jour.'
-            : 'Impossible de modifier la réservation. Réessayez.'),
-        backgroundColor: success ? AppColors.success : AppColors.error));
+    setState(() {
+      _booking = booking ?? _booking;
+      _failed = booking == null;
+    });
   }
 
-  void _navigateBack() {
-    if (Navigator.of(context).canPop()) {
-      safePop(context, fallback: context.read<AuthProvider>().user?.isTechnician == true ? '/technician-bookings' : '/my-bookings');
-    } else {
-      context.go(context.read<AuthProvider>().user?.role == 'technician'
-          ? '/technician-bookings'
-          : '/bookings');
+  Future<void> _set(String status, String done, {bool noShow = false}) async {
+    setState(() => _busy = true);
+    final provider = context.read<BookingProvider>();
+    final ok = await provider.updateBookingStatus(widget.bookingId, status,
+        noShow: noShow);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showNote(context, ok ? done : provider.error ?? 'Changement impossible.',
+        failed: !ok);
+    _load();
+  }
+
+  Future<void> _cancel(bool asProvider) async {
+    if (await confirmCancel(context, widget.bookingId, asProvider: asProvider)) {
+      _load();
     }
   }
 
-  void _showCancelConfirmation(String status) {
-    showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-                title: const Text('Annuler la réservation ?'),
-                content: const Text('Cette action est définitive.'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Conserver')),
-                  TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        _updateBookingStatus(status);
-                      },
-                      child: const Text('Annuler'))
-                ]));
+  Future<void> _call() async {
+    try {
+      final answer =
+          await ApiService.get('/calls/booking/${widget.bookingId}');
+      await launchUrl(Uri.parse(answer['url'].toString()),
+          mode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (mounted) showNote(context, PaymentService.message(e), failed: true);
+    }
   }
+
+  Future<void> _dispute({Map<String, dynamic>? answering}) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => DisputeScreen(
+            bookingId: widget.bookingId,
+            disputeId: answering?['id']?.toString(),
+            statement: answering?['statement']?.toString())));
+    _load();
+  }
+
+  static const _titles = {
+    'pending': 'En attente',
+    'confirmed': 'Confirmé',
+    'completed': 'Terminé',
+    'cancelled': 'Annulé',
+  };
+
+  static const _fees = {
+    'unpaid': 'À payer',
+    'held': 'Payés',
+    'settled': 'Payés',
+    'refund_due': 'Remboursement en préparation',
+    'refunded': 'Remboursés',
+  };
 
   @override
   Widget build(BuildContext context) {
-    final appBar = AppBar(
-        title: const Text('Votre rendez-vous'),
-        leading: IconButton(
-            onPressed: _navigateBack,
-            icon: const Icon(LucideIcons.arrowLeft, color: AppColors.primary)));
-    if (_isLoading)
-      return Scaffold(
-          appBar: appBar,
-          body: const Center(child: CircularProgressIndicator()));
-    if (_error != null || _booking == null)
-      return Scaffold(
-          appBar: appBar,
-          body: Center(
-              child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(LucideIcons.circleAlert,
-                        size: 48, color: AppColors.error),
-                    const SizedBox(height: 16),
-                    Text(_error ?? 'Réservation introuvable'),
-                    const SizedBox(height: 20),
-                    CustomButton(
-                        text: 'Réessayer',
-                        onPressed: () {
-                          setState(() {
-                            _isLoading = true;
-                            _error = null;
-                          });
-                          _loadBooking();
-                        })
-                  ]))));
-    final booking = _booking!;
-    final isTechnician =
-        context.read<AuthProvider>().user?.role == 'technician';
-    final person = isTechnician ? booking.customer : booking.technician;
-    final active = const ['pending', 'confirmed'].contains(booking.status);
-    final image = person?.profileImage;
-    final completed = booking.status == 'completed';
-    final confirmed = const ['confirmed', 'in_progress', 'completed']
-        .contains(booking.status);
-    return Scaffold(
-      appBar: appBar,
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Flexible(
-              child: Text('RÉSERVATION BC-${booking.id}',
-                  style: Theme.of(context).textTheme.bodySmall)),
-          StatusBadge(status: booking.status)
-        ]),
-        const SizedBox(height: 16),
-        Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-                color: AppColors.navyBackground,
-                borderRadius: BorderRadius.circular(16)),
-            child: Row(children: [
+    final asProvider =
+        context.watch<AuthProvider>().user?.role == 'technician';
+    final back = asProvider ? '/technician-bookings' : '/my-bookings';
+    final b = _booking;
+    if (b == null) {
+      return PageFrame(title: 'Rendez-vous', fallback: back, children: [
+        _failed ? EmptyView.failed(_load) : const Skeleton(height: 110, count: 4)
+      ]);
+    }
+    final person = asProvider ? b.customer : b.technician;
+    final open = b.isPending || b.isConfirmed;
+    final started = !b.dateTime.isAfter(DateTime.now());
+    return PageFrame(
+        title: 'Rendez-vous',
+        fallback: back,
+        onRefresh: _load,
+        action: _action(b, asProvider, started),
+        children: [
+          Text(
+              b.endedBy == 'no_show'
+                  ? 'Absence signalée'
+                  : _titles[b.status] ?? b.status,
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: b.isPending
+                      ? AppColors.action
+                      : b.isCompleted
+                          ? AppColors.success
+                          : b.isCancelled
+                              ? AppColors.textLight
+                              : AppColors.primary)),
+          const SizedBox(height: 4),
+          Text(whenIs(b.dateTime),
+              style: const TextStyle(
+                  fontSize: 32,
+                  height: 1.1,
+                  letterSpacing: -1.2,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primaryDark)),
+          const SizedBox(height: 8),
+          Text(
+              '${b.serviceName}${b.service == null ? '' : ', ${b.service!.durationMinutes} min'}',
+              style:
+                  const TextStyle(fontSize: 17, color: AppColors.textMedium)),
+          const SizedBox(height: 22),
+          ..._news(b, asProvider),
+          if (person != null)
+            Row(children: [
               CircleAvatar(
-                  radius: 26,
-                  backgroundImage: image != null && image.isNotEmpty
-                      ? NetworkImage(image)
+                  radius: 27,
+                  backgroundColor: AppColors.navyBackground,
+                  foregroundImage: person.profileImage?.isNotEmpty == true
+                      ? NetworkImage(person.profileImage!)
                       : null,
-                  child: image == null || image.isEmpty
-                      ? const Icon(LucideIcons.user)
-                      : null),
-              const SizedBox(width: 12),
+                  child: Text(person.initials,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary))),
+              const SizedBox(width: 14),
               Expanded(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    Text(
-                        person?.fullName ??
-                            (isTechnician ? 'Client' : booking.technicianName),
+                    Text(person.fullName,
                         style: const TextStyle(
-                            color: AppColors.primary,
+                            fontSize: 17,
                             fontWeight: FontWeight.w700,
-                            fontSize: 16)),
-                    if (person?.specialty != null)
-                      Text(person!.specialty!,
-                          style: Theme.of(context).textTheme.bodySmall),
-                    if (person?.location != null)
-                      Text(person!.location!,
-                          style: Theme.of(context).textTheme.bodySmall)
-                  ]))
-            ])),
-        const SizedBox(height: 16),
-        Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.divider),
-                boxShadow: AppColors.cardShadow),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(booking.serviceName,
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(color: AppColors.primary)),
-              const SizedBox(height: 12),
-              Text(
-                  '${DateFormat('dd/MM/yyyy').format(booking.dateTime)} · ${DateFormat('HH:mm').format(booking.dateTime)}'),
-              const SizedBox(height: 16),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text('Service · ${booking.service?.durationMinutes ?? 0} min'),
-                Text(ServiceCard.price(booking.price),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, color: AppColors.primary))
-              ]),
-              const SizedBox(height: 12),
-              const Text('Aucun paiement effectué dans l’application.',
-                  style: TextStyle(color: AppColors.textLight, fontSize: 11)),
-            ])),
-        const SizedBox(height: 24),
-        Text('Suivi de la réservation',
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge
-                ?.copyWith(color: AppColors.primary)),
-        const SizedBox(height: 20),
-        _step('Demandée',
-            DateFormat('dd/MM/yyyy · HH:mm').format(booking.createdAt), true),
-        _step(
-            'Confirmée',
-            confirmed
-                ? 'Votre rendez-vous est confirmé'
-                : 'En attente du prestataire',
-            confirmed),
-        _step(
-            booking.status == 'cancelled' ? 'Annulée' : 'Terminée',
-            booking.status == 'cancelled'
-                ? 'Cette réservation a été annulée'
-                : completed
-                    ? 'Prestation terminée'
-                    : 'Après la prestation',
-            completed || booking.status == 'cancelled'),
-        if (booking.notes?.isNotEmpty == true) ...[
-          const SizedBox(height: 16),
-          Text('Notes pour le prestataire',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(booking.notes!)
-        ],
-        if (isTechnician && person != null) ...[
-          const SizedBox(height: 16),
-          if (person.phone != null) Text('Téléphone : ${person.phone}'),
-          Text('E-mail : ${person.email}')
-        ],
-        if (completed && !isTechnician)
-          Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: CustomButton(
-                  text: 'Donner un avis',
-                  isOutlined: true,
-                  onPressed: () => context.go('/review/${booking.id}'))),
-      ]),
-      bottomNavigationBar: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.divider))),
-          child: SafeArea(
-              top: false,
-              child: Consumer<BookingProvider>(
-                  builder: (context, provider, _) =>
-                      Column(mainAxisSize: MainAxisSize.min, children: [
-                        if (isTechnician && booking.status == 'pending') ...[
-                          CustomButton(
-                              text: 'Confirmer la réservation',
-                              isLoading: provider.isLoading,
-                              onPressed: () =>
-                                  _updateBookingStatus('confirmed')),
-                          const SizedBox(height: 8),
-                          CustomButton(
-                              text: 'Refuser la demande',
-                              isOutlined: true,
-                              isLoading: provider.isLoading,
-                              onPressed: () =>
-                                  _showCancelConfirmation('cancelled'))
-                        ],
-                        if (isTechnician && booking.status == 'confirmed')
-                          CustomButton(
-                              text: 'Marquer comme terminée',
-                              isLoading: provider.isLoading,
-                              onPressed: () =>
-                                  _updateBookingStatus('completed')),
-                        if (!isTechnician && active) ...[
-                          CustomButton(
-                              text: 'Reprogrammer',
-                              onPressed: () =>
-                                  RescheduleSheet.show(context, booking)),
-                          const SizedBox(height: 8),
-                          CustomButton(
-                              text: 'Payer l\'acompte · Concept',
-                              isOutlined: true,
-                              onPressed: () =>
-                                  context.push('/deposit/${booking.id}')),
-                          const SizedBox(height: 8)
-                        ],
-                        if (!isTechnician)
-                          Row(children: [
-                            if (active) ...[
-                              Expanded(
-                                  child: CustomButton(
-                                      text: 'Annuler',
-                                      isOutlined: true,
-                                      isLoading: provider.isLoading,
-                                      onPressed: () => _showCancelConfirmation(
-                                          'cancelled'))),
-                              const SizedBox(width: 12)
-                            ],
-                            Expanded(
-                                child: CustomButton(
-                                    text: 'Contacter',
-                                    onPressed: () => context
-                                        .go('/chat/${booking.technicianId}')))
-                          ]),
-                      ])))),
-    );
+                            color: AppColors.textDark)),
+                    if (person.location?.isNotEmpty == true)
+                      Text(person.location!,
+                          style: const TextStyle(
+                              fontSize: 15, color: AppColors.textMedium)),
+                  ])),
+              if (b.isConfirmed && person.phone?.isNotEmpty == true)
+                IconButton.filledTonal(
+                    tooltip: 'Appeler',
+                    onPressed: () =>
+                        launchUrl(Uri(scheme: 'tel', path: person.phone)),
+                    icon: const Icon(LucideIcons.phone)),
+              const SizedBox(width: 4),
+              IconButton.filledTonal(
+                  tooltip: 'Écrire',
+                  onPressed: () => context.push('/chat/${person.id}'),
+                  icon: const Icon(LucideIcons.messageCircle)),
+            ]),
+          const Heading('Paiement'),
+          FactRow('Prix', cfa(b.price)),
+          if (b.feeAmount > 0) ...[
+            FactRow('Frais de réservation',
+                '${cfa(b.feeAmount)}\n${_fees[b.feeStatus] ?? ''}'),
+            if (open)
+              FactRow('À régler sur place', cfa(b.price - b.feeAmount)),
+          ],
+          if (b.notes?.isNotEmpty == true) ...[
+            const Heading('Message'),
+            Text(b.notes!, style: const TextStyle(fontSize: 16, height: 1.5)),
+          ],
+          const SizedBox(height: 20),
+          const Divider(),
+          if (open && !started && !b.isUnpaid)
+            _link(LucideIcons.calendarClock, 'Choisir une autre heure',
+                () async {
+              if (await RescheduleSheet.show(context, b) == true && mounted) {
+                showNote(context, 'Rendez-vous déplacé.');
+                _load();
+              }
+            }),
+          if (b.isConfirmed)
+            _link(LucideIcons.video, 'Appel vidéo', _call),
+          if (b.canDispute)
+            _link(LucideIcons.scale, 'Contester ce rendez-vous',
+                () => _dispute()),
+          if (asProvider && b.isConfirmed && started)
+            _link(
+                LucideIcons.userX,
+                'Le client n’est pas venu',
+                () => _set('cancelled', 'Absence signalée. 250 CFA vous reviennent.',
+                    noShow: true)),
+          if (open && !(asProvider && b.isPending))
+            _link(LucideIcons.circleX, 'Annuler', () => _cancel(asProvider),
+                risk: true),
+        ]);
   }
 
-  Widget _step(String title, String subtitle, bool reached) => Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: reached ? AppColors.primary : Colors.white,
-                border: Border.all(color: AppColors.primary)),
-            child: reached
-                ? const Icon(LucideIcons.check, size: 16, color: Colors.white)
-                : null),
+  /// Ce qui a changé et mérite d'être lu avant le reste.
+  List<Widget> _news(Booking b, bool asProvider) {
+    final dispute = b.dispute;
+    if (dispute == null) return const [];
+    final status = dispute['status'];
+    final mustAnswer =
+        asProvider && status == 'open' && dispute['answer'] == null;
+    return [
+      Block(
+          attention: mustAnswer,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+                status == 'open'
+                    ? 'Contestation en cours'
+                    : 'Contestation terminée',
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDark)),
+            const SizedBox(height: 4),
+            Text(
+                status == 'open'
+                    ? mustAnswer
+                        ? 'Le client conteste ce rendez-vous. Donnez votre version avant la décision.'
+                        : 'Notre équipe lit les deux versions et va décider.'
+                    : dispute['resolution']?.toString() ?? '',
+                style: const TextStyle(fontSize: 15, height: 1.4)),
+            if (mustAnswer) ...[
+              const SizedBox(height: 14),
+              CustomButton(
+                  text: 'Donner ma version',
+                  onPressed: () => _dispute(answering: dispute))
+            ],
+          ])),
+      const SizedBox(height: 22),
+    ];
+  }
+
+  Widget? _action(Booking b, bool asProvider, bool started) {
+    if (!asProvider) {
+      if (b.isUnpaid) {
+        return CustomButton(
+            text: 'Payer ${cfa(b.feeAmount)} pour garder la place',
+            onPressed: () async {
+              await context.push('/deposit/${b.id}');
+              if (mounted) _load();
+            });
+      }
+      if (b.isCompleted) {
+        return CustomButton(
+            text: 'Donner un avis',
+            onPressed: () => context.push('/review/${b.id}'));
+      }
+      return null;
+    }
+    if (b.isPending && !b.isUnpaid) {
+      return Row(children: [
+        Expanded(
+            child: CustomButton(
+                text: 'Refuser',
+                isOutlined: true,
+                onPressed: _busy ? null : () => _cancel(true))),
         const SizedBox(width: 12),
         Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title,
-              style: const TextStyle(
-                  color: AppColors.primary, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(subtitle, style: Theme.of(context).textTheme.bodySmall)
-        ]))
-      ]));
-}
+            child: CustomButton(
+                text: 'Accepter',
+                isLoading: _busy,
+                onPressed: () => _set('confirmed', 'Rendez-vous confirmé.'))),
+      ]);
+    }
+    if (b.isConfirmed && started) {
+      return CustomButton(
+          text: 'La prestation est faite',
+          isLoading: _busy,
+          onPressed: () => _set('completed', 'Rendez-vous terminé.'));
+    }
+    return null;
+  }
 
-extension BookingExtension on Booking {
-  Booking copyWith(
-          {String? id,
-          int? customerId,
-          int? technicianId,
-          int? serviceId,
-          DateTime? dateTime,
-          String? status,
-          String? notes,
-          double? price,
-          User? customer,
-          User? technician,
-          Service? service,
-          DateTime? createdAt,
-          DateTime? updatedAt}) =>
-      Booking(
-          id: id ?? this.id,
-          customerId: customerId ?? this.customerId,
-          technicianId: technicianId ?? this.technicianId,
-          serviceId: serviceId ?? this.serviceId,
-          dateTime: dateTime ?? this.dateTime,
-          status: status ?? this.status,
-          notes: notes ?? this.notes,
-          price: price ?? this.price,
-          customer: customer ?? this.customer,
-          technician: technician ?? this.technician,
-          service: service ?? this.service,
-          createdAt: createdAt ?? this.createdAt,
-          updatedAt: updatedAt ?? this.updatedAt);
+  Widget _link(IconData icon, String label, VoidCallback onTap,
+          {bool risk = false}) =>
+      InkWell(
+          onTap: onTap,
+          child: Container(
+              constraints: const BoxConstraints(minHeight: 54),
+              child: Row(children: [
+                Icon(icon,
+                    size: 21,
+                    color: risk ? AppColors.error : AppColors.primary),
+                const SizedBox(width: 14),
+                Expanded(
+                    child: Text(label,
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color:
+                                risk ? AppColors.error : AppColors.textDark))),
+              ])));
 }

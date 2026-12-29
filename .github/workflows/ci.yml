@@ -41,5 +41,24 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test
+      - name: Analyse
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
+          status=${PIPESTATUS[0]}
+          # failures appear on the pull request itself
+          if [ $status -ne 0 ]; then
+            { grep -iE '(^| )error( |:)' analyze.txt || tail -8 analyze.txt; } | head -10 | while IFS= read -r line; do echo "::error::analyse $line"; done
+          fi
+          exit $status
+      - name: Test
+        shell: bash
+        run: |
+          set +e
+          flutter test --reporter expanded 2>&1 | tee test.txt
+          status=${PIPESTATUS[0]}
+          if [ $status -ne 0 ]; then
+            grep -vE '^(#|$)|^[0-9:]+ \+[0-9]+( -[0-9]+)?: [^[]*$' test.txt | head -28 | cut -c1-300 | paste -sd'~' | fold -w 1500 | head -4 | while IFS= read -r line; do echo "::error::test $line"; done
+          fi
+          exit $status

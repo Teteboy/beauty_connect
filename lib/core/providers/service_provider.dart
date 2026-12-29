@@ -24,22 +24,16 @@ class ServiceProvider with ChangeNotifier {
 
     try {
       final response = await ApiService.get('/services');
-      print('Services response type: ${response.runtimeType}');
-      print('Services response: $response');
 
       if (response is List) {
         _services = response
             .map((json) => Service.fromJson(json as Map<String, dynamic>))
             .toList();
-        print('Parsed ${_services.length} services');
       } else {
-        print(
-            'Invalid response format - expected List, got ${response.runtimeType}');
         _error = 'Invalid response format';
         _services = [];
       }
     } catch (e) {
-      print('Error fetching services: $e');
       _error = 'Failed to fetch services: $e';
       _services = [];
     } finally {
@@ -55,22 +49,16 @@ class ServiceProvider with ChangeNotifier {
 
     try {
       final response = await ApiService.get('/services/my-services');
-      print('My services response type: ${response.runtimeType}');
-      print('My services response: $response');
 
       if (response is List) {
         _myServices = response
             .map((json) => Service.fromJson(json as Map<String, dynamic>))
             .toList();
-        print('Parsed ${_myServices.length} my services');
       } else {
-        print(
-            'Invalid response format - expected List, got ${response.runtimeType}');
         _myServices = [];
         _error = 'Invalid response format';
       }
     } catch (e) {
-      print('Error loading my services: $e');
       _error = 'Failed to load services: $e';
       _myServices = [];
     } finally {
@@ -253,14 +241,12 @@ class ServiceProvider with ChangeNotifier {
   Future<Service?> fetchServiceById(int serviceId) async {
     try {
       final response = await ApiService.get('/services/$serviceId');
-      print('Service by ID response: $response');
 
       if (response is Map<String, dynamic>) {
         return Service.fromJson(response);
       }
       return null;
     } catch (e) {
-      print('Error fetching service by ID: $e');
       _error = 'Failed to fetch service: $e';
       notifyListeners();
       return null;
@@ -272,7 +258,6 @@ class ServiceProvider with ChangeNotifier {
     try {
       return await ApiService.uploadImage(imageFile);
     } catch (e) {
-      print('Error uploading image: $e');
       return null;
     }
   }
@@ -312,7 +297,6 @@ class ServiceProvider with ChangeNotifier {
       });
       return true;
     } catch (e) {
-      print('Error adding service image: $e');
       return false;
     }
   }

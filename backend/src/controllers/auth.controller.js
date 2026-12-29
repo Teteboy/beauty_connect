@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { User, Booking, Service, Review, DeviceToken, Verification } = require('../models');
 const { PUBLIC_USER, ownUser } = require('../utils/public-user');
+const { balance, MIN_PAYOUT } = require('../services/money');
 const { sendMail } = require('../utils/mailer');
 const { Op } = require('sequelize');
 
@@ -303,6 +304,7 @@ exports.deleteAccount = async (req, res) => {
     const mine = { [Op.or]: [{ customerId: user.id }, { technicianId: user.id }] };
     const open = await Booking.count({ where: { ...mine, status: ['pending', 'confirmed'] } });
     if (open) return res.status(409).json({ message: 'Cancel or complete your open bookings first' });
+    if ((await balance(user.id)).available >= MIN_PAYOUT) return res.status(409).json({ message: 'Demandez d’abord le versement de vos gains' });
     await DeviceToken.destroy({ where: { userId: user.id } });
     await Verification.destroy({ where: { userId: user.id } });
     await Service.update({ isAvailable: false }, { where: { technicianId: user.id } });

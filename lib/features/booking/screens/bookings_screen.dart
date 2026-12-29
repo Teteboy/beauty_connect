@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../core/models/booking.dart';
 import '../../../core/providers/booking_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../widgets/cancel_sheet.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../widgets/booking_card.dart';
 import '../widgets/reschedule_sheet.dart';
@@ -46,28 +47,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   }
 
   Future<void> _cancel(Booking booking) async {
-    final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-                title: const Text('Annuler la réservation ?'),
-                content: const Text('Cette action est définitive.'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Conserver')),
-                  TextButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Annuler'))
-                ]));
-    if (confirmed != true || !mounted) return;
-    final success = await context
-        .read<BookingProvider>()
-        .updateBookingStatus(booking.id, 'cancelled');
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(success
-            ? 'Réservation annulée.'
-            : 'Impossible d’annuler la réservation. Réessayez.')));
+    await confirmCancel(context, booking.id, asProvider: false);
   }
 
   Widget _tabSelector(List<Booking> all) {

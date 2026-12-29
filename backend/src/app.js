@@ -19,6 +19,9 @@ const availabilityRoutes = require('./routes/availability.routes');
 const verificationRoutes = require('./routes/verification.routes');
 const subscriptionRoutes = require('./routes/subscription.routes');
 const settingsRoutes = require('./routes/settings.routes');
+const paymentRoutes = require('./routes/payment.routes');
+const disputeRoutes = require('./routes/dispute.routes');
+const callRoutes = require('./routes/call.routes');
 const contactRoutes = require('./routes/contact.routes');
 const adminRoutes = require('./routes/admin.routes');
 
@@ -30,6 +33,7 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PRO
 // Middleware
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
 // Static file serving for uploaded images
@@ -50,6 +54,9 @@ app.use('/api/availability', availabilityRoutes);
 app.use('/api/verification', verificationRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/disputes', disputeRoutes);
+app.use('/api/calls', callRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/admin', adminRoutes);
 

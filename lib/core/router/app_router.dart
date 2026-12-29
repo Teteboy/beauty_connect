@@ -20,14 +20,12 @@ import '../../features/services/screens/services_screen.dart';
 import '../../features/services/screens/edit_service_screen.dart';
 import '../../features/services/screens/service_catalogue_screen.dart';
 import '../../features/booking/screens/booking_detail_screen.dart';
+import '../../features/booking/screens/booking_screen.dart';
 import '../../features/booking/screens/deposit_payment_screen.dart';
 import '../../features/booking/screens/bookings_screen.dart';
 import '../../features/booking/screens/technician_bookings_screen.dart';
-import '../../features/booking/screens/create_booking_screen.dart';
-import '../../features/home/screens/recommendations_screen.dart';
 import '../../features/messages/screens/chat_screen.dart';
 import '../../features/messages/screens/messages_screen.dart';
-import '../../features/messages/screens/video_call_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/payment_methods_screen.dart';
 import '../../features/profile/screens/earnings_screen.dart';
@@ -215,7 +213,7 @@ class AppRouter {
         path: '/create-booking/:serviceId',
         builder: (context, state) {
           final serviceId = int.parse(state.pathParameters['serviceId']!);
-          return CreateBookingScreen(serviceId: serviceId);
+          return BookingScreen(serviceId: serviceId);
         },
       ),
 
@@ -306,10 +304,10 @@ class AppRouter {
         builder: (context, state) => const MainLayout(child: UsersScreen()),
       ),
 
-      // Future-concept Routes (no bottom nav — full-screen flows)
+      // Payments (no bottom nav: full-screen flows)
       GoRoute(
         path: '/payment-methods',
-        builder: (context, state) => const PaymentMethodsScreen(),
+        builder: (context, state) => const PaymentsScreen(),
       ),
       GoRoute(
         path: '/deposit/:bookingId',
@@ -321,20 +319,6 @@ class AppRouter {
       GoRoute(
         path: '/earnings',
         builder: (context, state) => const EarningsScreen(),
-      ),
-      GoRoute(
-        path: '/video-call/:userId',
-        builder: (context, state) {
-          final userId = state.pathParameters['userId']!;
-          return VideoCallScreen(
-            userId: userId,
-            peerName: state.extra as String?,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/recommendations',
-        builder: (context, state) => const RecommendationsScreen(),
       ),
 
       // Review Routes

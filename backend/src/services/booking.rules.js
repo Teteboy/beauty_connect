@@ -21,9 +21,15 @@ const minutes = (hhmm) => {
 /** What each side may do. "completed" and "cancelled" are final. */
 const TRANSITIONS = {
   pending: { confirmed: ['technician'], cancelled: ['customer', 'technician'] },
-  confirmed: { completed: ['technician'], cancelled: ['customer'] }, // a provider cannot drop a confirmed booking
+  confirmed: { completed: ['technician'], cancelled: ['customer', 'technician'] },
 };
 exports.assertTransition = (booking, to, actor) => {
+  // the one way a provider may end a confirmed booking: the customer did not come
+  if (actor.noShow && to === 'cancelled' && booking.status === 'confirmed' && actor.side === 'technician') {
+    if (booking.dateTime > nowWallClock()) throw new BookingError(409, 'Une absence se signale après l’heure du rendez-vous');
+    return;
+  }
+  if (booking.feeStatus === 'unpaid' && to === 'confirmed') throw new BookingError(409, 'Le client n’a pas encore payé les frais de réservation');
   const allowed = TRANSITIONS[booking.status]?.[to];
   if (!allowed) throw new BookingError(409, 'Ce changement de statut n’est pas possible');
   if (actor.role !== 'admin' && !allowed.includes(actor.side)) throw new BookingError(403, 'Vous ne pouvez pas faire ce changement');

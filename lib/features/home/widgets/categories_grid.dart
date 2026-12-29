@@ -21,9 +21,9 @@ class CategoriesGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 38,
+        height: 48,
         child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           scrollDirection: Axis.horizontal,
           itemCount: categories.length,
           separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -32,15 +32,15 @@ class CategoriesGrid extends StatelessWidget {
             return ActionChip(
               avatar: Icon(category.$3,
                   size: 16,
-                  color: index == 0 ? Colors.white : AppColors.primary),
+                  color: AppColors.primary),
               label: Text(category.$1),
               backgroundColor:
-                  index == 0 ? AppColors.accent : AppColors.navyBackground,
+                  AppColors.navyBackground,
               side: BorderSide.none,
               labelStyle: TextStyle(
-                  color: index == 0 ? Colors.white : AppColors.primary,
+                  color: AppColors.primary,
                   fontWeight: FontWeight.w600,
-                  fontSize: 12),
+                  fontSize: 15),
               onPressed: () => context.go('/services?category=${category.$2}'),
             );
           },
