@@ -63,3 +63,21 @@ jobs:
             grep -aE '^(Expected|  Actual|The following|  file:///|↳)|line [0-9]+$|\[E\]$|error:|overflow' test.txt | cut -c1-260 | head -90 | paste -sd'~' | fold -w 3500 | head -8 | while IFS= read -r line; do echo "::error::test $line"; done
           fi
           exit $status
+      - name: Photograph the screens
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set +e
+          flutter test test/screenshots/take.dart 2>&1 | tee shots.txt
+          status=${PIPESTATUS[0]}
+          if [ $status -ne 0 ]; then
+            grep -aE '^(Expected|  Actual|The following|  file:///)|line [0-9]+$|\[E\]$|rror:|overflow' shots.txt | cut -c1-300 | head -60 | paste -sd'~' | fold -w 3500 | head -6 | while IFS= read -r line; do echo "::error::shots $line"; done
+          fi
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: app-screens
+          path: build/screens
+          if-no-files-found: ignore
+          retention-days: 14
