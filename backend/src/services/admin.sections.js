@@ -8,7 +8,8 @@ const LIMIT = 500;
 const NEWEST = [['createdAt', 'DESC']];
 const PERSON = ['id', 'firstName', 'lastName', 'location'];
 const fullName = (u) => (u ? `${u.firstName} ${u.lastName}` : 'Compte supprimé');
-const when = (date) => date.toISOString().slice(0, 16).replace('T', ' ');
+const readable = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+const when = (date) => readable.format(date);
 const local = (date) => when(new Date(date.getTime() + 3600000)); // Cameroon time
 const xaf = (n) => `${new Intl.NumberFormat('fr-FR').format(Number(n))} CFA`;
 

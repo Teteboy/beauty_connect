@@ -26,7 +26,8 @@ router.get('/overview', async (req, res) => {
       Payment.count({ where: { status: 'refund_due' } }),
       Payout.count({ where: { status: 'requested' } }),
       Payment.sum('amount', { where: { status: ['paid', 'refund_due', 'refunding'] } }),
-      LedgerEntry.sum('amount'),
+      // balances, plus payouts asked for that have not left yet
+      Promise.all([LedgerEntry.sum('amount'), Payout.sum('amount', { where: { status: ['requested', 'sending'] } })]).then(([a, b]) => (a || 0) + (b || 0)),
     ]);
   const revenue = await Booking.sum('price', { where: { status: { [Op.in]: ['confirmed', 'completed'] } } });
   // bookings received on each of the last 7 days (Cameroon time)
@@ -35,7 +36,7 @@ router.get('/overview', async (req, res) => {
     const day = week.find((d) => d.day === new Date(b.createdAt.getTime() + 3600000).toISOString().slice(0, 10));
     if (day) day.total += 1;
   }
-  res.json({ users, technicians, services, bookings, pendingVerifications, openRequests, openDisputes, refundsDue, payoutsDue, collected: collected || 0, owedToProviders: owedToProviders || 0, week, bookedValue: Number(revenue || 0), revenue: Number(revenue || 0) });
+  res.json({ users, technicians, services, bookings, pendingVerifications, openRequests, openDisputes, refundsDue, payoutsDue, collected: collected || 0, owedToProviders, week, bookedValue: Number(revenue || 0), revenue: Number(revenue || 0) });
 });
 
 router.get('/users', async (req, res) => {
