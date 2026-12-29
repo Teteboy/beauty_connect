@@ -266,6 +266,7 @@ void main() {
     expect(find.text('09:00'), findsOneWidget);
     expect(find.text('10:00'), findsNothing);
     await tester.ensureVisible(find.text('13:00'));
+    await tester.pump();
     await tester.tap(find.text('13:00'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('à 13:00'), findsOneWidget);
