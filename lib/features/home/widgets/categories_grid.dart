@@ -7,10 +7,10 @@ class CategoriesGrid extends StatelessWidget {
   const CategoriesGrid({super.key});
 
   static const _pictured = [
-    ('Coiffure', 'Hair', 'hair'),
-    ('Barbier', 'Barber', 'barber'),
-    ('Ongles', 'Nails', 'nails'),
-    ('Tatouage', 'Tattoo', 'tattoo'),
+    ('Coiffure', 'Hair', 'hair', 0.25),
+    ('Barbier', 'Barber', 'barber', -0.1),
+    ('Ongles', 'Nails', 'nails', 0.75),
+    ('Tatouage', 'Tattoo', 'tattoo', 0.2),
   ];
   static const _others = [
     ('Maquillage', 'Makeup'),
@@ -51,7 +51,7 @@ class CategoriesGrid extends StatelessWidget {
                         context.go('/services?category=${_others[i].$2}')))),
       ]);
 
-  Widget _tile(BuildContext context, (String, String, String) c) => Semantics(
+  Widget _tile(BuildContext context, (String, String, String, double) c) => Semantics(
       button: true,
       label: c.$1,
       excludeSemantics: true,
@@ -62,7 +62,7 @@ class CategoriesGrid extends StatelessWidget {
               width: 126,
               height: 150,
               fit: BoxFit.cover,
-              alignment: const Alignment(0, -0.6),
+              alignment: Alignment(c.$4, -0.6),
               image: ResizeImage(AssetImage('assets/photos/${c.$3}.jpg'),
                   height: 460),
               child: InkWell(

@@ -223,7 +223,7 @@ class Server {
           }
         ],
       '/messages/conversations/1' => [
-          message(2, 'Bonjour, faut-il apporter les rajouts ?'),
+          message(2, 'Bonjour, faut-il apporter les rajouts ?'),
           message(1, 'Non, tout est compris dans le prix.'),
         ],
       '/notifications' => {
@@ -343,6 +343,11 @@ void main() {
   screen('accueil client : le rendez-vous à venir est en tête',
       () => const CustomerHomeScreen(), then: (tester, _) async {
     expect(find.text('Votre prochain rendez-vous'), findsOneWidget);
+    // sans photo, ses initiales dans l'en-tête, qui ouvrent son profil
+    await tester.tap(find.bySemanticsLabel('Mon profil'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('→ /profile'), findsOneWidget);
   });
   screen('accueil client : il reste à payer', () => const CustomerHomeScreen(),
       given: (s) => s.current = booking(status: 'pending', fee: 'unpaid'),

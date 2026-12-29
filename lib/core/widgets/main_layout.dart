@@ -47,23 +47,19 @@ class _MainLayoutState extends State<MainLayout> {
 
     final items = <_NavItem>[
       _NavItem(
-        icon: isCustomer
-            ? LucideIcons.home400
-            : LucideIcons.home400,
-        activeIcon: isCustomer
-            ? LucideIcons.home400
-            : LucideIcons.home400,
-        label: isCustomer ? 'Accueil' : 'Accueil',
+        icon: LucideIcons.home400,
+        activeIcon: LucideIcons.home400,
+        label: 'Accueil',
       ),
       _NavItem(
         icon: isCustomer ? LucideIcons.search400 : LucideIcons.scissors400,
         activeIcon: isCustomer ? LucideIcons.search400 : LucideIcons.scissors400,
         label: isCustomer ? 'Recherche' : 'Services',
       ),
-      const _NavItem(
+      _NavItem(
         icon: LucideIcons.calendar400,
         activeIcon: LucideIcons.calendar400,
-        label: 'Agenda',
+        label: isCustomer ? 'Rendez-vous' : 'Agenda',
       ),
       const _NavItem(
         icon: LucideIcons.messageCircle400,
@@ -213,7 +209,7 @@ class _MessageIcon extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(2),
             decoration: const BoxDecoration(
-              color: AppColors.error,
+              color: AppColors.action,
               shape: BoxShape.circle,
             ),
             constraints: const BoxConstraints(minWidth: 16, minHeight: 16),

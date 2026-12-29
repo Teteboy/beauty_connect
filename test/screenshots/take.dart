@@ -24,7 +24,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -72,7 +71,12 @@ Map<String, dynamic> _service(int id, int who, String name, int price,
         if (who == 1)
           for (final p in ['salon', 'care', 'braids'])
             if (p != photo)
-              {'id': id * 10, 'serviceId': id, 'imageUrl': '/uploads/images/$p.jpg'}
+              {
+                'id': id * 10,
+                'serviceId': id,
+                'imageUrl': '/uploads/images/$p.jpg',
+                'createdAt': _stamp
+              }
       ],
       'technicianId': who,
       'technician': _people[who],
@@ -109,7 +113,10 @@ class _Server extends fake.Server {
       if (role == 'customer') _visit('b3', 2, const Duration(days: 6)),
     ];
     final Object? body = switch (path) {
-      '/auth/me' when role == 'technician' => _people[1],
+      '/auth/me' when role == 'technician' => {
+          ..._people[1]!,
+          'isVerified': false
+        },
       '/services' => _services,
       '/services/my-services' || '/services/technician/1' => mine,
       '/services/7' => _services.first,
@@ -238,9 +245,8 @@ void _tour(String who, List<(String, String)> pages) {
           for (var i = 0; i < 5; i++) {
             await tester.pump(const Duration(milliseconds: 120));
           }
-          // fonts and bundled pictures load outside the test clock
+          // pictures load outside the test clock
           await tester.runAsync(() async {
-            await GoogleFonts.pendingFonts();
             await Future<void>.delayed(const Duration(milliseconds: 150));
           });
         }

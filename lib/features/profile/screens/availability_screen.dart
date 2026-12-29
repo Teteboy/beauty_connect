@@ -214,6 +214,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
           label: label,
           child: TextButton(
               style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
                   backgroundColor: AppColors.navyBackground,
                   minimumSize: const Size(72, 44)),
               onPressed: () async {

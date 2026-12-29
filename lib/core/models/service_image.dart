@@ -22,7 +22,7 @@ class ServiceImage {
       serviceId: json['serviceId'],
       imageUrl: resolveAssetUrl(json['imageUrl']) ?? '',
       caption: json['caption'],
-      createdAt: DateTime.parse(json['createdAt']),
+      createdAt: DateTime.tryParse('${json['createdAt']}') ?? DateTime.now(),
     );
   }
 
