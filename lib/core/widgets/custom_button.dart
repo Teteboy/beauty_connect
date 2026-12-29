@@ -49,8 +49,11 @@ class CustomButton extends StatelessWidget {
         : isOutlined
             ? AppColors.primary
             : isGhost
-                ? AppColors.accent
-                : (textColor ?? Colors.white);
+                ? AppColors.action
+                : (textColor ??
+                    (onPressed == null && !isLoading
+                        ? AppColors.textMedium
+                        : Colors.white));
 
     final child = isLoading
         ? SizedBox(
@@ -74,7 +77,7 @@ class CustomButton extends StatelessWidget {
                   text,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: fg,
                   ),
@@ -124,9 +127,11 @@ class CustomButton extends StatelessWidget {
       width: width ?? double.infinity,
       height: height ?? 56,
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.accent,
+        color: onPressed == null && !isLoading
+            ? const Color(0xFFD8DCE8)
+            : backgroundColor ?? AppColors.action,
         borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: onPressed == null ? null : AppColors.buttonShadow,
+        
       ),
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,

@@ -203,17 +203,6 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Consultation vidéo',
-            onPressed: () => context.push(
-              '/video-call/${widget.userId}',
-              extra: _otherUserName,
-            ),
-            icon:
-                const Icon(LucideIcons.video, color: AppColors.textDark),
-          ),
-        ],
       ),
       body: Column(
         children: [

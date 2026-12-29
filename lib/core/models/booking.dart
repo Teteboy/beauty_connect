@@ -16,6 +16,17 @@ class Booking {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Frais qui gardent la place, compris dans le prix.
+  final int feeAmount;
+
+  /// none, unpaid, held, settled, refund_due ou refunded
+  final String feeStatus;
+  final DateTime? expiresAt;
+  final String? endedBy;
+  final bool cancelRefundable;
+  final bool canDispute;
+  final Map<String, dynamic>? dispute;
+
   Booking({
     required this.id,
     required this.customerId,
@@ -30,6 +41,13 @@ class Booking {
     this.service,
     required this.createdAt,
     required this.updatedAt,
+    this.feeAmount = 0,
+    this.feeStatus = 'none',
+    this.expiresAt,
+    this.endedBy,
+    this.cancelRefundable = true,
+    this.canDispute = false,
+    this.dispute,
   });
 
   factory Booking.fromJson(Map<String, dynamic> json) {
@@ -40,17 +58,25 @@ class Booking {
         technicianId: json['technicianId'] as int? ?? 0,
         serviceId: json['serviceId'] as int? ?? 0,
         dateTime: json['dateTime'] != null
-            ? DateTime.parse(json['dateTime'].toString())
+            ? _wallClock(json['dateTime'].toString())
             : DateTime.now(),
         status: json['status']?.toString() ?? 'pending',
         notes: json['notes']?.toString(),
         price: _parseDouble(json['price']),
         createdAt: json['createdAt'] != null
-            ? DateTime.parse(json['createdAt'].toString())
+            ? DateTime.parse(json['createdAt'].toString()).toLocal()
             : DateTime.now(),
         updatedAt: json['updatedAt'] != null
-            ? DateTime.parse(json['updatedAt'].toString())
+            ? DateTime.parse(json['updatedAt'].toString()).toLocal()
             : DateTime.now(),
+        feeAmount: (json['feeAmount'] as num?)?.toInt() ?? 0,
+        feeStatus: json['feeStatus']?.toString() ?? 'none',
+        expiresAt:
+            DateTime.tryParse(json['expiresAt']?.toString() ?? '')?.toLocal(),
+        endedBy: json['endedBy']?.toString(),
+        cancelRefundable: json['cancelTerms']?['refundable'] != false,
+        canDispute: json['canDispute'] == true,
+        dispute: json['dispute'] as Map<String, dynamic>?,
         service: json['service'] != null
             ? Service.fromJson(json['service'] as Map<String, dynamic>)
             : null,
@@ -140,6 +166,14 @@ class Booking {
     }
   }
 
+  /// Les heures de rendez-vous sont des heures camerounaises écrites en « Z » :
+  /// 10:00Z veut dire 10 h au salon, pas 10 h UTC.
+  static DateTime _wallClock(String value) {
+    final d = DateTime.parse(value);
+    return DateTime(d.year, d.month, d.day, d.hour, d.minute);
+  }
+
+  bool get isUnpaid => isPending && feeStatus == 'unpaid';
   bool get isPending => status.toLowerCase() == 'pending';
   bool get isConfirmed => status.toLowerCase() == 'confirmed';
   bool get isInProgress => status.toLowerCase() == 'in_progress';
@@ -151,9 +185,9 @@ class Booking {
   bool get canStart => isConfirmed;
   bool get canComplete => isInProgress;
 
-  String get customerName => customer?.fullName ?? 'Unknown Customer';
-  String get technicianName => technician?.fullName ?? 'Unknown Technician';
-  String get serviceName => service?.name ?? 'Unknown Service';
+  String get customerName => customer?.fullName ?? 'Client';
+  String get technicianName => technician?.fullName ?? 'Prestataire';
+  String get serviceName => service?.name ?? 'Prestation';
 
   Booking copyWith({
     String? id,
@@ -184,6 +218,13 @@ class Booking {
       service: service ?? this.service,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      feeAmount: feeAmount,
+      feeStatus: feeStatus,
+      expiresAt: expiresAt,
+      endedBy: endedBy,
+      cancelRefundable: cancelRefundable,
+      canDispute: canDispute,
+      dispute: dispute,
     );
   }
 }

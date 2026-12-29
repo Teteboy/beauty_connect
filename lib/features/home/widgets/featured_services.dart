@@ -79,7 +79,10 @@ class FeaturedServices extends StatelessWidget {
                                             decoration: const BoxDecoration(
                                                 color: Colors.white,
                                                 shape: BoxShape.circle),
-                                            child: Icon(LucideIcons.heart,
+                                            child: Icon(
+                                        favorites.isFavorite(service.technicianId)
+                                            ? Icons.favorite
+                                            : Icons.favorite_border,
                                                 size: 16,
                                                 color: AppColors.accent)));
                                   })),

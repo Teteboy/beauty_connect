@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/review_provider.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/concept_banner.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
 
@@ -51,10 +50,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ConceptHeader(
-                          title: 'Votre avis compte', onBack: _navigateBack),
-                      const SizedBox(height: 16),
-                      const ConceptBanner(),
+                      IconButton(
+                          tooltip: 'Retour',
+                          onPressed: _navigateBack,
+                          icon: const Icon(LucideIcons.arrowLeft)),
+                      const Text('Votre avis compte',
+                          style: TextStyle(
+                              fontSize: 28,
+                              letterSpacing: -1,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primaryDark)),
                       const SizedBox(height: 20),
 
                       // Booking context card

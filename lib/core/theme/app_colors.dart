@@ -6,6 +6,8 @@ class AppColors {
   static const Color primaryDark = Color(0xFF0F1D52);
   static const Color midNavy = Color(0xFF253DA0);
   static const Color accent = Color(0xFFE8620A);
+  /// Orange assez foncé pour porter du texte blanc lisible (boutons, alertes).
+  static const Color action = Color(0xFFC24E00);
   static const Color accentLight = Color(0xFFF47C2E);
   static const Color amber = Color(0xFFF5A623);
   static const Color primaryLight = midNavy;

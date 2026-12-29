@@ -55,7 +55,7 @@ class ServiceCard extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => context.go('/service/${service.id}'),
+            onTap: () => context.push('/service/${service.id}'),
             child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(
@@ -95,7 +95,10 @@ class ServiceCard extends StatelessWidget {
                                 return GestureDetector(
                                     onTap: () =>
                                         favorites.toggle(service.technicianId),
-                                    child: Icon(LucideIcons.heart,
+                                    child: Icon(
+                                        favorites.isFavorite(service.technicianId)
+                                            ? Icons.favorite
+                                            : Icons.favorite_border,
                                         size: 18,
                                         color: AppColors.accent));
                               }),

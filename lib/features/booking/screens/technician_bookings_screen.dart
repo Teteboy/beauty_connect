@@ -9,6 +9,7 @@ import '../../../core/models/booking.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/booking_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../widgets/cancel_sheet.dart';
 import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/status_badge.dart';
 
@@ -296,6 +297,10 @@ class _TechnicianBookingCard extends StatelessWidget {
   const _TechnicianBookingCard({required this.booking});
 
   Future<void> _updateStatus(BuildContext context, String status) async {
+    if (status == 'cancelled') {
+      await confirmCancel(context, booking.id, asProvider: true);
+      return;
+    }
     final success = await context
         .read<BookingProvider>()
         .updateBookingStatus(booking.id, status);

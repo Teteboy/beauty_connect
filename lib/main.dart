@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -13,7 +14,9 @@ import 'core/providers/profile_provider.dart';
 import 'core/providers/analytics_provider.dart';
 import 'core/providers/favorites_provider.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('fr');
   runApp(
     MultiProvider(
       providers: [
