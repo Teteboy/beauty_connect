@@ -207,8 +207,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           '/payment-methods'),
                       _link(LucideIcons.bell, 'Notifications',
                           '/notification-settings'),
-                      _link(LucideIcons.messageSquare, 'WhatsApp',
-                          '/whatsapp-preferences'),
                       _link(LucideIcons.lock, 'Confidentialité et sécurité',
                           '/privacy'),
                       _link(LucideIcons.circleQuestionMark, 'Aide', '/help'),
