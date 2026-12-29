@@ -1,6 +1,7 @@
 // Chaque écran important, sur un petit téléphone et avec un texte agrandi :
 // un débordement ou une erreur fait échouer le test.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:beauty_connect/core/providers/auth_provider.dart';
 import 'package:beauty_connect/core/providers/booking_provider.dart';
@@ -19,6 +20,7 @@ import 'package:beauty_connect/features/profile/screens/payment_methods_screen.d
 import 'package:beauty_connect/features/profile/screens/subscription_screen.dart';
 import 'package:beauty_connect/features/services/screens/service_detail_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -185,6 +187,7 @@ void screen(String name, Widget Function() build,
             ChangeNotifierProvider(create: (_) => NotificationProvider()),
           ],
           child: MaterialApp(
+              theme: ThemeData(fontFamily: 'Inter'),
               builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context).copyWith(
                       textScaler: const TextScaler.linear(1.3),
@@ -203,7 +206,17 @@ void screen(String name, Widget Function() build,
 }
 
 void main() {
-  setUpAll(() => initializeDateFormatting('fr'));
+  setUpAll(() async {
+    await initializeDateFormatting('fr');
+    // la vraie police : celle des tests est deux fois plus large
+    final inter = FontLoader('Inter');
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+      inter.addFont(File('google_fonts/Inter-$weight.ttf')
+          .readAsBytes()
+          .then((b) => ByteData.view(b.buffer)));
+    }
+    await inter.load();
+  });
 
   test('dates, montants et numéros', () {
     final now = DateTime(2026, 12, 29, 15);
@@ -265,12 +278,14 @@ void main() {
       then: (tester, server) async {
         final button = find.textContaining('Payer');
         await tester.enterText(find.byType(TextField), '233421111');
-        await tester.ensureVisible(button.last);
+        await tester.scrollUntilVisible(button.last, 100,
+            scrollable: find.byType(Scrollable).first);
         await tester.tap(button.last);
         await tester.pump();
         expect(server.sent, isEmpty);
         await tester.enterText(find.byType(TextField), '677 12 34 56');
-        await tester.ensureVisible(button.last);
+        await tester.scrollUntilVisible(button.last, 100,
+            scrollable: find.byType(Scrollable).first);
         await tester.tap(button.last);
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump(const Duration(milliseconds: 100));
@@ -287,7 +302,10 @@ void main() {
   screen('rendez-vous : l’annulation dit ce qu’elle coûte',
       () => const BookingDetailScreen(bookingId: 'b1'),
       then: (tester, server) async {
-    await tester.scrollUntilVisible(find.text('Annuler'), 120);
+    await tester.scrollUntilVisible(find.text('Annuler'), 120,
+        scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Annuler'));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
