@@ -231,12 +231,14 @@ class Server {
           'data': [
             {
               'id': 'n1',
+              'userId': 2,
               'title': 'Rendez-vous confirmé',
               'message': 'Amina-Christelle vous attend demain à 09:00',
               'type': 'booking',
               'isRead': false,
               'relatedId': 'b1',
-              'createdAt': stamp
+              'createdAt': stamp,
+              'updatedAt': stamp
             }
           ]
         },

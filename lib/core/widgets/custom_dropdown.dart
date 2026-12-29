@@ -28,17 +28,18 @@ class CustomDropdown<T> extends StatelessWidget {
         Text(label,
             style: const TextStyle(
                 color: AppColors.primaryDark,
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         DropdownButtonFormField<T>(
           initialValue: value,
+          isExpanded: true,
           items: items,
           onChanged: onChanged,
           validator: validator,
           icon: const Icon(LucideIcons.chevronDown,
               size: 20, color: AppColors.textLight),
-          style: const TextStyle(color: AppColors.textDark, fontSize: 15),
+          style: const TextStyle(color: AppColors.textDark, fontSize: 16),
           dropdownColor: Colors.white,
           borderRadius: BorderRadius.circular(10),
           decoration: InputDecoration(
@@ -53,7 +54,7 @@ class CustomDropdown<T> extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: AppColors.accent, width: 2),
+              borderSide: const BorderSide(color: AppColors.primary, width: 2),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),

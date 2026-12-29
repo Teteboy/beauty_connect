@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-
 import '../../../core/models/notification.dart';
 import '../../../core/providers/notification_provider.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/navigation.dart';
+import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/ui.dart';
 
+/// Ce que la personne reçoit, et son historique.
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
-
   @override
   State<NotificationSettingsScreen> createState() =>
       _NotificationSettingsScreenState();
@@ -22,200 +20,85 @@ class _NotificationSettingsScreenState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<NotificationProvider>().fetchSettings();
+      final provider = context.read<NotificationProvider>();
+      provider.fetchSettings();
+      provider.fetchNotifications();
     });
   }
 
-  void _goBack() {
-    if (context.canPop()) {
-      safePop(context, fallback: '/profile');
-    } else {
-      context.go('/profile');
+  Future<void> _set(NotificationSettings settings) async {
+    final ok =
+        await context.read<NotificationProvider>().updateSettings(settings);
+    if (!ok && mounted) {
+      showNote(context, 'Le réglage n’a pas été enregistré.', failed: true);
     }
+  }
+
+  Future<void> _clear() async {
+    final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+                title: const Text('Supprimer toutes les notifications ?'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Garder')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Supprimer',
+                          style: TextStyle(color: AppColors.error))),
+                ]));
+    if (sure != true || !mounted) return;
+    final provider = context.read<NotificationProvider>();
+    for (final n in List.of(provider.notifications)) {
+      await provider.deleteNotification(n.id);
+    }
+    if (!mounted) return;
+    final left = provider.notifications.length;
+    showNote(
+        context,
+        left == 0
+            ? 'Notifications supprimées.'
+            : '$left notifications n’ont pas été supprimées.',
+        failed: left > 0);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        leading: IconButton(
-          onPressed: _goBack,
-          icon: const Icon(LucideIcons.arrowLeft),
-        ),
-      ),
-      body: Consumer<NotificationProvider>(
-        builder: (context, provider, _) {
-          if (provider.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            );
-          }
-          final settings = provider.settings;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            children: [
-              Text('Ce que vous recevez',
-                  style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 8),
-              Text('Choisissez les notifications que vous souhaitez recevoir',
-                  style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 16),
-              _settingsCard([
-                _settingTile(
-                  title: 'Rendez-vous',
-                  subtitle: 'Soyez informé des mises à jour de réservation',
-                  icon: LucideIcons.calendar,
-                  value: settings.bookingNotifications,
-                  onChanged: (value) => _updateSetting(
-                    settings.copyWith(bookingNotifications: value),
-                  ),
-                ),
-                _settingTile(
-                  title: 'Messages',
-                  subtitle: 'Soyez informé des nouveaux messages',
-                  icon: LucideIcons.messageSquare,
-                  value: settings.messageNotifications,
-                  onChanged: (value) => _updateSetting(
-                    settings.copyWith(messageNotifications: value),
-                  ),
-                ),
-                _settingTile(
-                  title: 'Rappels',
-                  subtitle: 'Rappels de vos rendez-vous à venir',
-                  icon: LucideIcons.alarmClock,
-                  value: settings.reminderNotifications,
-                  onChanged: (value) => _updateSetting(
-                    settings.copyWith(reminderNotifications: value),
-                  ),
-                ),
-                _settingTile(
-                  title: 'Conseils et nouveautés',
-                  subtitle: 'Recevoir les nouvelles de BeautyConnect',
-                  icon: LucideIcons.megaphone,
-                  value: settings.marketingNotifications,
-                  onChanged: (value) => _updateSetting(
-                    settings.copyWith(marketingNotifications: value),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 28),
-              Text('Historique',
-                  style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 12),
-              _settingsCard([
-                ListTile(
-                  leading: const Icon(LucideIcons.listX,
-                      color: AppColors.primary),
-                  title: const Text('Effacer toutes les notifications'),
-                  subtitle: const Text('Supprimer tout l\'historique'),
-                  trailing: const Icon(LucideIcons.chevronRight,
-                      color: AppColors.textLight),
-                  onTap: _showClearNotificationsDialog,
-                ),
-              ]),
-              if (provider.error != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.error.withOpacity(.08),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(children: [
-                    const Icon(LucideIcons.circleAlert, color: AppColors.error),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(provider.error!,
-                          style: const TextStyle(color: AppColors.error)),
-                    ),
-                  ]),
-                ),
-              ],
-            ],
-          );
-        },
-      ),
-    );
+    final provider = context.watch<NotificationProvider>();
+    final s = provider.settings;
+    return PageFrame(title: 'Notifications', fallback: '/profile', children: [
+      _switch('Rendez-vous', 'Demandes, confirmations, annulations',
+          s.bookingNotifications,
+          (v) => _set(s.copyWith(bookingNotifications: v))),
+      _switch('Messages', 'Quand quelqu’un vous écrit', s.messageNotifications,
+          (v) => _set(s.copyWith(messageNotifications: v))),
+      _switch('Rappels', 'Avant un rendez-vous', s.reminderNotifications,
+          (v) => _set(s.copyWith(reminderNotifications: v))),
+      _switch('Nouveautés', 'Les nouvelles de BeautyConnect',
+          s.marketingNotifications,
+          (v) => _set(s.copyWith(marketingNotifications: v))),
+      const Heading('Historique'),
+      CustomButton(
+          text: 'Tout supprimer',
+          isDestructive: true,
+          onPressed: provider.notifications.isEmpty ? null : _clear),
+    ]);
   }
 
-  Widget _settingsCard(List<Widget> children) => Container(
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: const [
-            BoxShadow(
-                color: AppColors.shadow, blurRadius: 18, offset: Offset(0, 6)),
-          ],
-        ),
-        child: Column(children: children),
-      );
-
-  Widget _settingTile({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) =>
+  Widget _switch(String title, String hint, bool value,
+          ValueChanged<bool> onChanged) =>
       SwitchListTile(
-        secondary: Icon(icon, color: AppColors.primary),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        value: value,
-        activeColor: AppColors.primary,
-        onChanged: onChanged,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      );
-
-  Future<void> _updateSetting(NotificationSettings newSettings) async {
-    final success =
-        await context.read<NotificationProvider>().updateSettings(newSettings);
-    if (mounted && !success) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Échec de la mise à jour des paramètres'),
-        backgroundColor: AppColors.error,
-      ));
-    }
-  }
-
-  void _showClearNotificationsDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Effacer toutes les notifications'),
-        content: const Text(
-          'Voulez-vous vraiment effacer tout l\'historique des notifications ? Cette action est irréversible.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Annuler'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _clearAllNotifications();
-            },
-            child: const Text('Tout effacer',
-                style: TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _clearAllNotifications() async {
-    final success = await context.read<NotificationProvider>().markAllAsRead();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(success
-          ? 'Toutes les notifications ont été effacées'
-          : 'Échec de l\'effacement des notifications'),
-      backgroundColor: success ? AppColors.success : AppColors.error,
-    ));
-  }
+          contentPadding: const EdgeInsets.symmetric(vertical: 4),
+          title: Text(title,
+              style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark)),
+          subtitle: Text(hint,
+              style:
+                  const TextStyle(fontSize: 15, color: AppColors.textMedium)),
+          value: value,
+          activeTrackColor: AppColors.primary,
+          onChanged: onChanged);
 }
