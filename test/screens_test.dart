@@ -165,6 +165,14 @@ class Server {
   }
 }
 
+Future<void> tapOn(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, 100,
+      scrollable: find.byType(Scrollable).first);
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  await tester.tap(finder);
+}
+
 void screen(String name, Widget Function() build,
     {void Function(Server)? given,
     Future<void> Function(WidgetTester, Server)? then}) {
@@ -206,6 +214,8 @@ void screen(String name, Widget Function() build,
 }
 
 void main() {
+  // un appui à côté doit faire échouer le test, pas passer inaperçu
+  WidgetController.hitTestWarningShouldBeFatal = true;
   setUpAll(() async {
     await initializeDateFormatting('fr');
     // la vraie police : celle des tests est deux fois plus large
@@ -279,15 +289,12 @@ void main() {
       then: (tester, server) async {
         final button = find.textContaining('Payer');
         await tester.enterText(find.byType(TextField), '233421111');
-        await tester.scrollUntilVisible(button.last, 100,
-            scrollable: find.byType(Scrollable).first);
-        await tester.tap(button.last);
+        await tapOn(tester, button.last);
         await tester.pump();
+        expect(find.textContaining('9 chiffres'), findsOneWidget);
         expect(server.sent, isEmpty);
         await tester.enterText(find.byType(TextField), '677 12 34 56');
-        await tester.scrollUntilVisible(button.last, 100,
-            scrollable: find.byType(Scrollable).first);
-        await tester.tap(button.last);
+        await tapOn(tester, button.last);
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump(const Duration(milliseconds: 100));
         expect(server.sent.single, contains('/payments/booking-fee'));

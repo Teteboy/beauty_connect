@@ -40,5 +40,8 @@ void main() {
     // Advance past the splash screen timer
     await tester.pump(const Duration(seconds: 4));
     await tester.pump();
+    // let the page transition finish
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
   });
 }
