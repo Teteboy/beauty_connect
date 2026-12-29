@@ -44,6 +44,7 @@ import 'package:beauty_connect/features/services/screens/my_services_screen.dart
 import 'package:beauty_connect/features/services/screens/service_form_screen.dart';
 import 'package:beauty_connect/features/services/screens/service_catalogue_screen.dart';
 import 'package:beauty_connect/features/users/screens/users_screen.dart';
+import 'package:beauty_connect/core/widgets/photos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -344,7 +345,7 @@ void main() {
       () => const CustomerHomeScreen(), then: (tester, _) async {
     expect(find.text('Votre prochain rendez-vous'), findsOneWidget);
     // sans photo, ses initiales dans l'en-tête, qui ouvrent son profil
-    await tester.tap(find.bySemanticsLabel('Mon profil'));
+    await tester.tap(find.byType(MyFace));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('→ /profile'), findsOneWidget);
