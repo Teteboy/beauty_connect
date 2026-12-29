@@ -265,6 +265,17 @@ void screen(String name, Widget Function() build,
     SharedPreferences.setMockInitialValues({'auth_token': 't'});
     final server = Server();
     given?.call(server);
+    // dire quel élément déborde, pas seulement qu'un élément déborde
+    final report = FlutterError.onError;
+    FlutterError.onError = (details) {
+      for (final line in details.toString().split('\n')) {
+        if (line.contains('file:///') || line.contains('overflowed')) {
+          debugPrint('↳ $line');
+        }
+      }
+      report?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = report);
     await http.runWithClient(() async {
       final auth = AuthProvider();
       await auth.getCurrentUser();
@@ -295,6 +306,7 @@ void screen(String name, Widget Function() build,
       await then?.call(tester, server);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
+      FlutterError.onError = report;
     }, () => MockClient(server.answer));
   });
 }

@@ -59,6 +59,7 @@ jobs:
           flutter test --reporter expanded 2>&1 | tee test.txt
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
-            grep -vE '^(#|$)|^[0-9:]+ \+[0-9]+( -[0-9]+)?: [^[]*$' test.txt | head -28 | cut -c1-300 | paste -sd'~' | fold -w 1500 | head -4 | while IFS= read -r line; do echo "::error::test $line"; done
+            # one short block per failure: what was expected, where, and in which test
+            grep -aE '^(Expected|  Actual|The following|  file:///|↳)|line [0-9]+$|\[E\]$|error:|overflow' test.txt | cut -c1-260 | head -90 | paste -sd'~' | fold -w 3500 | head -8 | while IFS= read -r line; do echo "::error::test $line"; done
           fi
           exit $status
