@@ -1,30 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/service.dart';
 import '../../../core/providers/favorites_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/photos.dart';
 
+/// Une prestation dans une liste : la photo d'abord.
 class ServiceCard extends StatelessWidget {
   final Service service;
-  final bool showEditOptions;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-  const ServiceCard(
-      {super.key,
-      required this.service,
-      this.showEditOptions = false,
-      this.onEdit,
-      this.onDelete,
-      this.actionLabel,
-      this.onAction});
+  const ServiceCard({super.key, required this.service});
 
-  static String price(num value) =>
-      '${NumberFormat('#,##0', 'fr').format(value).replaceAll('\u202f', ' ').replaceAll('\u00a0', ' ')} CFA';
+  static String price(num value) => cfa(value);
   static String category(String value) =>
       const {
         'Hair': 'Coiffure',
@@ -34,151 +23,98 @@ class ServiceCard extends StatelessWidget {
         'Skincare': 'Soins',
         'Eyebrows': 'Sourcils',
         'Eyelashes': 'Cils',
-        'Other': 'Autres',
+        'Other': 'Autres soins',
         'Barber': 'Barbier',
         'Tattoo': 'Tatouage',
         'Wellness': 'Bien-être'
       }[value] ??
       value;
 
+  static String rating(Service s) => s.technician?.ratingAvg == null
+      ? 'Pas encore d’avis'
+      : '${s.technician!.ratingAvg!.toStringAsFixed(1).replaceAll('.', ',')} (${s.technician!.reviewsCount})';
+
   @override
   Widget build(BuildContext context) {
-    final image = service.technician?.profileImage ?? service.imageUrl;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: AppColors.cardShadow,
-          border: Border.all(color: AppColors.divider)),
-      child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => context.push('/service/${service.id}'),
-            child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: SizedBox(
-                              width: 72,
-                              height: 80,
-                              child: image != null && image.isNotEmpty
-                                  ? Image.network(image,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) =>
-                                          _placeholder())
-                                  : _placeholder())),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Row(children: [
-                              Expanded(
-                                  child: Text(
-                                      service.technician?.fullName ??
-                                          service.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(
-                                              color: AppColors.primary,
-                                              fontWeight: FontWeight.w700))),
-                              Consumer<FavoritesProvider>(
-                                  builder: (context, favorites, _) {
-                                return GestureDetector(
-                                    onTap: () =>
-                                        favorites.toggle(service.technicianId),
-                                    child: Icon(
-                                        favorites.isFavorite(service.technicianId)
-                                            ? Icons.favorite
-                                            : Icons.favorite_border,
-                                        size: 18,
-                                        color: AppColors.accent));
-                              }),
-                            ]),
-                            const SizedBox(height: 4),
-                            Text(
-                                '${category(service.category)} · ${service.name}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall),
-                            const SizedBox(height: 3),
-                            Row(children: [
-                              const Icon(LucideIcons.star,
-                                  size: 12, color: AppColors.amber),
-                              const SizedBox(width: 3),
-                              Expanded(
-                                  child: Text(
-                                      service.technician?.ratingAvg != null
-                                          ? '${service.technician!.ratingAvg!.toStringAsFixed(1).replaceAll('.', ',')} (${service.technician!.reviewsCount} avis)${service.technician?.location == null ? '' : ' · ${service.technician!.location}'}'
-                                          : (service.technician?.location ??
-                                              'Nouveau'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall)),
-                            ]),
-                            const SizedBox(height: 5),
-                            Row(children: [
-                              Expanded(
-                                  child: Text(
-                                      'À partir de ${price(service.price)}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13))),
-                              if (actionLabel != null) ...[
-                                const SizedBox(width: 8),
-                                GestureDetector(
-                                    onTap: onAction,
-                                    child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 14, vertical: 6),
-                                        decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(20),
-                                            border: Border.all(
-                                                color: AppColors.primary)),
-                                        child: Text(actionLabel!,
-                                            style: const TextStyle(
-                                                color: AppColors.primary,
-                                                fontSize: 11,
-                                                fontWeight:
-                                                    FontWeight.w700))))
-                              ],
-                            ]),
-                            if (!service.isAvailable)
-                              const Text('Indisponible',
-                                  style: TextStyle(color: AppColors.textLight)),
-                          ])),
-                      if (showEditOptions)
-                        PopupMenuButton<String>(
-                            onSelected: (value) {
-                              if (value == 'edit') onEdit?.call();
-                              if (value == 'delete') onDelete?.call();
-                            },
-                            itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                      value: 'edit', child: Text('Modifier')),
-                                  PopupMenuItem(
-                                      value: 'delete', child: Text('Supprimer'))
-                                ]),
-                    ])),
-          )),
-    );
+    final person = service.technician;
+    return InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => context.push('/service/${service.id}'),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              Photo(Photo.of(service),
+                  label: category(service.category), width: 104, height: 112),
+              const SizedBox(width: 16),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(service.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 17,
+                            height: 1.2,
+                            letterSpacing: -0.3,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textDark)),
+                    const SizedBox(height: 3),
+                    Text(
+                        [
+                          person?.fullName,
+                          if (person?.location?.isNotEmpty == true)
+                            person!.location
+                        ].whereType<String>().join(', '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 14, color: AppColors.textMedium)),
+                    const SizedBox(height: 8),
+                    Text(cfa(service.price),
+                        style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDark)),
+                    const SizedBox(height: 2),
+                    Row(children: [
+                      if (person?.ratingAvg != null) ...[
+                        const Icon(Icons.star,
+                            size: 15, color: AppColors.accent),
+                        const SizedBox(width: 3),
+                      ],
+                      Flexible(
+                          child: Text(rating(service),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.textMedium))),
+                      if (person?.isVerified == true) ...[
+                        const SizedBox(width: 8),
+                        const Icon(LucideIcons.badgeCheck,
+                            size: 16,
+                            color: AppColors.primary,
+                            semanticLabel: 'Vérifié'),
+                      ],
+                    ]),
+                  ])),
+              Heart(technicianId: service.technicianId),
+            ])));
   }
+}
 
-  Widget _placeholder() => const ColoredBox(
-      color: AppColors.navyBackground,
-      child: Icon(LucideIcons.user, color: AppColors.primary));
+class Heart extends StatelessWidget {
+  final int technicianId;
+  const Heart({super.key, required this.technicianId});
+  @override
+  Widget build(BuildContext context) =>
+      Consumer<FavoritesProvider>(builder: (context, favorites, _) {
+        final liked = favorites.isFavorite(technicianId);
+        return IconButton(
+            tooltip: liked ? 'Retirer des favoris' : 'Ajouter aux favoris',
+            onPressed: () => favorites.toggle(technicianId),
+            icon: Icon(liked ? Icons.favorite : Icons.favorite_border,
+                color: liked ? AppColors.accent : AppColors.textLight));
+      });
 }

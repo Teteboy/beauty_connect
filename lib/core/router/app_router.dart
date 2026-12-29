@@ -14,10 +14,9 @@ import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/home/screens/main_screen.dart';
 import '../../features/home/screens/technician_home_screen.dart';
 import '../../features/services/screens/service_detail_screen.dart';
-import '../../features/services/screens/add_service_screen.dart';
+import '../../features/services/screens/service_form_screen.dart';
 import '../../features/services/screens/my_services_screen.dart';
 import '../../features/services/screens/services_screen.dart';
-import '../../features/services/screens/edit_service_screen.dart';
 import '../../features/services/screens/service_catalogue_screen.dart';
 import '../../features/booking/screens/booking_detail_screen.dart';
 import '../../features/booking/screens/booking_screen.dart';
@@ -67,6 +66,7 @@ class AppRouter {
         '/register',
         '/forgot-password',
         '/reset-password',
+        '/terms',
       ];
 
       // If not logged in and trying to access protected route
@@ -163,13 +163,13 @@ class AppRouter {
       ),
       GoRoute(
         path: '/add-service',
-        builder: (context, state) => const AddServiceScreen(),
+        builder: (context, state) => const ServiceFormScreen(),
       ),
       GoRoute(
         path: '/edit-service/:id',
         builder: (context, state) {
           final serviceId = state.pathParameters['id']!;
-          return EditServiceScreen(serviceId: serviceId);
+          return ServiceFormScreen(serviceId: serviceId);
         },
       ),
       GoRoute(

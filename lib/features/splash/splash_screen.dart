@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/services/storage_service.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_logo.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -21,7 +20,8 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   void _checkAuthAndNavigate() async {
-    await Future.delayed(const Duration(seconds: 3));
+    // le temps de voir le logo, pas celui d'attendre
+    await Future.delayed(const Duration(milliseconds: 900));
 
     if (!mounted) return;
 
@@ -51,52 +51,8 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.primaryDark,
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(),
-              const Text('BEAUTÉ · BIEN-ÊTRE · PROXIMITÉ',
-                  style: TextStyle(color: Colors.white, fontSize: 10)),
-              const SizedBox(height: 28),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 39),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(28)),
-                child: const AppLogo(size: 184, full: true),
-              ),
-              const SizedBox(height: 24),
-              Container(
-                  width: 48,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 28),
-              const Text('Votre beauté, notre connexion',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontStyle: FontStyle.italic)),
-              const Spacer(),
-              Text(
-                'DOUALA · YAOUNDÉ · ET TOUT PRÈS DE VOUS',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.white.withOpacity(0.7),
-                    ),
-              ),
-              const SizedBox(height: 48),
-            ],
-          ),
-        ),
-      ),
-    );
+    return const Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(child: AppLogo(size: 150, full: true)));
   }
 }

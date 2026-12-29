@@ -46,16 +46,6 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'MON ESPACE · COMPTE',
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: AppColors.accent,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.2,
-                                  ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
                           'Confidentialité',
                           style: Theme.of(context)
                               .textTheme

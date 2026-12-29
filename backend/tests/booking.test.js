@@ -95,3 +95,15 @@ test('a service that has bookings leaves the catalogue but not the history', asy
   const mine = await api().get('/api/bookings').set(auth(customer));
   expect(mine.body[0].service.name).toBe('Tresses');
 });
+
+test('nobody can book during the break', async () => {
+  const slots = ['08:00', '12:30', '13:30', '18:00'];
+  await api().put('/api/availability/me').set(auth(provider)).send({ days: [{ dayOfWeek: new Date(`${at('10:00')}Z`).getUTCDay(), isEnabled: true, slots }] });
+  const free = (await api().get(`/api/availability/${provider.id}/slots?serviceId=${service.id}&date=${at('10:00').slice(0, 10)}`)).body.slots;
+  expect(free).toEqual(expect.arrayContaining(['11:30', '13:30']));
+  for (const taken of ['12:00', '12:30', '13:00']) {
+    expect(free).not.toContain(taken);
+    expect((await book(customer, at(taken))).status).toBe(409);
+  }
+  expect((await book(customer, at('11:30'))).status).toBe(201);
+});

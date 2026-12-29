@@ -7,6 +7,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/custom_dropdown.dart';
+import '../../../core/widgets/ui.dart';
+import '../widgets/auth_page.dart';
 
 class RegisterScreen extends StatefulWidget {
   final String? initialRole;
@@ -116,38 +118,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
-    return Scaffold(
-        body: SafeArea(
-            child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Form(
-          key: _formKey,
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              IconButton(
-                  tooltip: 'Retour',
-                  onPressed: () => context.go('/role-selection'),
-                  icon: const Icon(LucideIcons.arrowLeft, color: AppColors.primary)),
-              const Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text('BIENVENUE',
-                        style: TextStyle(
-                            color: AppColors.accent,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700)),
-                    Text('Créer un compte',
-                        style: TextStyle(
-                            color: AppColors.primaryDark,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700)),
-                  ])),
-            ]),
-            const SizedBox(height: 24),
-            const Text('La beauté commence par une rencontre.'),
-            const SizedBox(height: 16),
+    return AuthPage(
+        title: 'Créer un compte',
+        back: '/role-selection',
+        form: _formKey,
+        children: [
             Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
@@ -183,6 +158,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             CustomTextField(
                 controller: _emailController,
                 label: 'Adresse e-mail',
+                autofillHints: const [AutofillHints.email],
                 hintText: 'lea.mballa@gmail.com',
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
@@ -197,6 +173,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             CustomTextField(
                 controller: _phoneController,
                 label: 'Téléphone',
+                autofillHints: const [AutofillHints.telephoneNumber],
                 hintText: '+237 6 77 12 34 56',
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
@@ -204,13 +181,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ? 'Veuillez saisir votre numéro de téléphone.'
                     : null),
             if (_selectedRole == 'technician') ...[
-              const SizedBox(height: 24),
-              const Text('VOTRE ACTIVITÉ',
-                  style: TextStyle(
-                      color: AppColors.accent,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
+              const Heading('Votre activité'),
               CustomDropdown<String>(
                   label: 'Spécialité',
                   hintText: 'Choisissez votre domaine',
@@ -265,6 +236,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             CustomTextField(
                 controller: _passwordController,
                 label: 'Mot de passe',
+                autofillHints: const [AutofillHints.newPassword],
                 hintText: '6 caractères minimum',
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.next,
@@ -313,26 +285,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Checkbox(
                   value: _agreedToTerms,
-                  activeColor: AppColors.accent,
+                  activeColor: AppColors.primary,
                   onChanged: (value) =>
                       setState(() => _agreedToTerms = value ?? false)),
-              const Expanded(
-                  child: Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: Text(
-                          'J’accepte les conditions d’utilisation et la politique de confidentialité.',
-                          style: TextStyle(fontSize: 12)))),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Text('J’accepte les conditions et la politique de confidentialité.',
+                            style: TextStyle(fontSize: 15, height: 1.4))),
+                    TextButton(
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        onPressed: () => context.push('/terms'),
+                        child: const Text('Lire les conditions')),
+                  ])),
             ]),
-            TextButton(
-                onPressed: () => context.go('/login'),
-                child: const Text('Déjà un compte ? Se connecter')),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
             CustomButton(
-                text: 'S’inscrire',
+                text: 'Créer mon compte',
                 isLoading: authProvider.isLoading,
                 onPressed: _handleRegister),
-          ])),
-    )));
+            const SizedBox(height: 8),
+            TextButton(
+                onPressed: () => context.go('/login'),
+                child: const Text('J’ai déjà un compte')),
+        ]);
   }
 
   Widget _roleTab(String role, String label) {

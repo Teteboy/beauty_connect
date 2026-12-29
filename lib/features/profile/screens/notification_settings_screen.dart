@@ -56,7 +56,7 @@ class _NotificationSettingsScreenState
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
-              Text('PRÉFÉRENCES DE NOTIFICATIONS',
+              Text('Ce que vous recevez',
                   style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 8),
               Text('Choisissez les notifications que vous souhaitez recevoir',
@@ -101,7 +101,7 @@ class _NotificationSettingsScreenState
                 ),
               ]),
               const SizedBox(height: 28),
-              Text('HISTORIQUE DES NOTIFICATIONS',
+              Text('Historique',
                   style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 12),
               _settingsCard([

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/custom_button.dart';
 
+/// Trois pages plein écran pour dire ce que fait l'application.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
   @override
@@ -12,188 +12,112 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _pageController = PageController();
-  int _currentPage = 0;
-  static const _titles = [
-    'Découvrez des experts près de chez vous',
-    'Réservez en quelques secondes',
-    'Hommes & Femmes, services pour tous',
+  static const _pages = [
+    (
+      'hair',
+      'La bonne main, près de chez vous',
+      'Coiffure, ongles, barbe, massage : comparez les prix et les avis.'
+    ),
+    (
+      'nails',
+      'Une heure vraiment libre',
+      'Vous voyez l’agenda réel du prestataire. La place que vous prenez est à vous.'
+    ),
+    (
+      'barber',
+      '500 CFA pour garder la place',
+      'Compris dans le prix, rendus si vous annulez plus de 24 heures avant.'
+    ),
   ];
-  static const _eyebrows = [
-    'L’EXPERTISE, TOUT PRÈS',
-    'VOTRE TEMPS EST PRÉCIEUX',
-    'LA BEAUTÉ N’A PAS DE GENRE',
-  ];
-  static const _descriptions = [
-    'Des talents locaux, des prix clairs. Trouvez la personne qui prendra soin de vous, à Douala et au-delà.',
-    'Choisissez votre service et votre créneau. Le prestataire reçoit votre demande et vous répond.',
-    'Coiffure, barbier, ongles, fitness et bien-être : un même espace pour toutes vos envies.',
-  ];
+  final _controller = PageController();
+  int _page = 0;
 
-  Future<void> _completeOnboarding() async {
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _done() async {
     await StorageService().setBool('has_seen_onboarding', true);
     if (mounted) context.go('/role-selection');
   }
 
   @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final last = _page == _pages.length - 1;
     return Scaffold(
-      backgroundColor: AppColors.primaryDark,
-      body: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(children: [
-              const Text('BEAUTYCONNECT',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700)),
-              const Spacer(),
-              TextButton(
-                  onPressed: _completeOnboarding,
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  child: const Text('Passer')),
-            ]),
-          ),
+        backgroundColor: AppColors.primaryDark,
+        body: Column(children: [
           Expanded(
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: 3,
-              onPageChanged: (index) => setState(() => _currentPage = index),
-              itemBuilder: (context, index) => SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 32, 24, 12),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _illustration(index),
-                      const SizedBox(height: 48),
-                      Text(_eyebrows[index],
-                          style: const TextStyle(
-                              color: AppColors.accent,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 20),
-                      Text(_titles[index],
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 32,
-                              height: 1.2,
-                              fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 20),
-                      Text(_descriptions[index],
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 14, height: 1.4)),
-                    ]),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-            child: Column(children: [
-              Row(
-                  children: List.generate(
-                      3,
-                      (index) => AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            width: index == _currentPage ? 28 : 7,
-                            height: 7,
-                            margin: const EdgeInsets.only(right: 8),
-                            decoration: BoxDecoration(
-                                color: index == _currentPage
-                                    ? AppColors.accent
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(8)),
-                          ))),
-              const SizedBox(height: 26),
-              CustomButton(
-                  text: _currentPage == 2 ? 'Commencer' : 'Suivant',
-                  onPressed: () {
-                    if (_currentPage == 2) {
-                      _completeOnboarding();
-                    } else {
-                      _pageController.nextPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut);
-                    }
-                  }),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _illustration(int index) {
-    return Container(
-      height: 290,
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-            colors: index == 1
-                ? [AppColors.accent, AppColors.amber]
-                : [AppColors.midNavy, AppColors.primary, AppColors.accent],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: index == 1
-          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(LucideIcons.calendarCheck,
-                  color: Colors.white, size: 44),
-              const Spacer(),
-              Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18)),
-                  child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Tresses collées',
-                            style: TextStyle(
-                                color: AppColors.primary,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700)),
-                        SizedBox(height: 10),
-                        Text('Amina Njoya · Bonapriso'),
-                        SizedBox(height: 10),
-                        Text('Sam. 24 octobre · 10:00',
-                            style: TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w700)),
-                        SizedBox(height: 12),
-                        Text('Demande envoyée',
-                            style: TextStyle(
-                                color: AppColors.accent,
-                                fontWeight: FontWeight.w700)),
-                      ])),
-            ])
-          : Center(
-              child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                  Icon(
-                      index == 0
-                          ? LucideIcons.scissors
-                          : LucideIcons.sparkles,
-                      size: 82,
-                      color: Colors.white),
-                  Icon(
-                      index == 0
-                          ? LucideIcons.mapPin
-                          : LucideIcons.flower,
-                      size: 82,
-                      color: AppColors.amber),
-                ])),
-    );
+              child: PageView.builder(
+                  controller: _controller,
+                  itemCount: _pages.length,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  itemBuilder: (_, i) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                                child: Image.asset(
+                                    'assets/photos/${_pages[i].$1}.jpg',
+                                    fit: BoxFit.cover,
+                                    alignment: const Alignment(0, -0.4),
+                                    excludeFromSemantics: true)),
+                            Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(24, 28, 24, 0),
+                                child: Text(_pages[i].$2,
+                                    style: const TextStyle(
+                                        fontSize: 34,
+                                        height: 1.06,
+                                        letterSpacing: -1.4,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white))),
+                            Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                                child: Text(_pages[i].$3,
+                                    style: const TextStyle(
+                                        fontSize: 17,
+                                        height: 1.45,
+                                        color: Color(0xFFCFD7F2)))),
+                          ]))),
+          SafeArea(
+              top: false,
+              child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+                  child: Column(children: [
+                    Semantics(
+                        label: 'Page ${_page + 1} sur ${_pages.length}',
+                        child: Row(
+                            children: List.generate(
+                                _pages.length,
+                                (i) => AnimatedContainer(
+                                    duration:
+                                        const Duration(milliseconds: 220),
+                                    width: i == _page ? 30 : 8,
+                                    height: 8,
+                                    margin: const EdgeInsets.only(right: 8),
+                                    decoration: BoxDecoration(
+                                        color: i == _page
+                                            ? AppColors.accentLight
+                                            : Colors.white38,
+                                        borderRadius:
+                                            BorderRadius.circular(8)))))),
+                    const SizedBox(height: 20),
+                    CustomButton(
+                        text: last ? 'Commencer' : 'Suivant',
+                        onPressed: last
+                            ? _done
+                            : () => _controller.nextPage(
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOut)),
+                    TextButton(
+                        onPressed: last ? () => context.go('/login') : _done,
+                        style: TextButton.styleFrom(
+                            foregroundColor: Colors.white),
+                        child: Text(last ? 'J’ai déjà un compte' : 'Passer')),
+                  ]))),
+        ]));
   }
 }

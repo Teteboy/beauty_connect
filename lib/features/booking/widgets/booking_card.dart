@@ -1,12 +1,12 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:intl/intl.dart';
 import '../../../core/models/booking.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/status_badge.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/photos.dart';
 import '../../services/widgets/service_card.dart';
 
+/// Un rendez-vous dans une liste. Le client voit la prestation, le prestataire
+/// voit la personne.
 class BookingCard extends StatelessWidget {
   final Booking booking;
   final bool isTechnician;
@@ -17,120 +17,62 @@ class BookingCard extends StatelessWidget {
       this.isTechnician = false,
       this.onTap});
 
-  String get _dateLine {
-    final start = booking.dateTime;
-    var line =
-        '${DateFormat('EEE d MMM yyyy', 'fr_FR').format(start)} · ${DateFormat('HH:mm').format(start)}';
-    final duration = booking.service?.durationMinutes;
-    if (duration != null && duration > 0) {
-      final end = start.add(Duration(minutes: duration));
-      line += ' – ${DateFormat('HH:mm').format(end)}';
-    }
-    return line;
-  }
+  static (String, Color) state(Booking b) => switch (b.status) {
+        'pending' when b.isUnpaid => ('À payer', AppColors.action),
+        'pending' => ('En attente', AppColors.action),
+        'confirmed' => ('Confirmé', AppColors.primary),
+        'completed' => ('Terminé', AppColors.success),
+        _ when b.endedBy == 'no_show' => ('Absence', AppColors.textMedium),
+        _ => ('Annulé', AppColors.textMedium),
+      };
 
   @override
   Widget build(BuildContext context) {
-    final person = isTechnician ? booking.customer : booking.technician;
-    final image = person?.profileImage;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: AppColors.cardShadow,
-          border: Border.all(color: AppColors.divider)),
-      child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(18),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Prestataire / client + chevron
-                      Row(children: [
-                        CircleAvatar(
-                            radius: 22,
-                            backgroundColor: AppColors.navyBackground,
-                            backgroundImage: image != null && image.isNotEmpty
-                                ? CachedNetworkImageProvider(image)
-                                : null,
-                            child: image == null || image.isEmpty
-                                ? const Icon(LucideIcons.user,
-                                    color: AppColors.primary, size: 20)
-                                : null),
-                        const SizedBox(width: 10),
-                        Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                              Text(
-                                  person?.fullName ??
-                                      (isTechnician
-                                          ? booking.customerName
-                                          : booking.technicianName),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w700)),
-                              Text(person?.location ?? '',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: AppColors.textMedium)),
-                            ])),
-                        const Icon(LucideIcons.chevronRight,
-                            color: AppColors.primary, size: 20),
-                      ]),
-                      const SizedBox(height: 14),
-                      // Service + statut
-                      Row(children: [
-                        Expanded(
-                            child: Text(booking.serviceName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
-                                    ?.copyWith(
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w800))),
-                        StatusBadge(status: booking.status),
-                      ]),
-                      const SizedBox(height: 8),
-                      Row(children: [
-                        const Icon(LucideIcons.calendar,
-                            size: 14, color: AppColors.textMedium),
-                        const SizedBox(width: 6),
-                        Expanded(
-                            child: Text(_dateLine,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: AppColors.textMedium))),
-                      ]),
-                      const SizedBox(height: 10),
-                      Text(
-                          '${ServiceCard.price(booking.price)} · À régler avec le prestataire',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13)),
-                    ]),
-              ))),
-    );
+    final service = booking.service;
+    final (label, color) = state(booking);
+    return InkWell(
+        onTap: onTap,
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Row(children: [
+              if (isTechnician)
+                Face.of(booking.customer, radius: 30)
+              else
+                Photo(service == null ? null : Photo.of(service),
+                    label: service == null
+                        ? ''
+                        : ServiceCard.category(service.category),
+                    width: 76,
+                    height: 84,
+                    radius: 14),
+              const SizedBox(width: 16),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(whenIs(booking.dateTime),
+                        style: const TextStyle(
+                            fontSize: 18,
+                            height: 1.2,
+                            letterSpacing: -0.4,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark)),
+                    const SizedBox(height: 3),
+                    Text(
+                        '${booking.serviceName}, ${isTechnician ? booking.customerName : booking.technicianName}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 15,
+                            height: 1.35,
+                            color: AppColors.textMedium)),
+                    const SizedBox(height: 4),
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: color)),
+                  ])),
+            ])));
   }
 }

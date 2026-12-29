@@ -1,4 +1,4 @@
-const { api, auth, signUp, addService, resetDb, closeDb, models, at } = require('./helpers');
+const { api, auth, signUp, addService, resetDb, closeDb, models, at, sendDocument } = require('./helpers');
 
 let provider; let customer; let admin; let service;
 beforeEach(async () => {
@@ -54,7 +54,7 @@ test('administrators cannot be suspended from the users list', async () => {
 });
 
 test('a verification file is approved from the dashboard', async () => {
-  await api().post('/api/verification').set(auth(provider)).send({ documents: ['https://files.example/id.jpg'] });
+  await api().post('/api/verification').set(auth(provider)).send({ documents: [await sendDocument(provider)] });
   expect((await decide('utilisateurs', provider.id, 'Valider le dossier')).status).toBe(200);
   expect((await models.User.findByPk(provider.id)).isVerified).toBe(true);
 });

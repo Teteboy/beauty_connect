@@ -40,6 +40,9 @@ async function attachTechnicianRatings(services) {
   });
 }
 
+// Every photo the provider added, for the galleries
+const PHOTOS = { model: ServiceImage, as: 'images', separate: true, order: [['createdAt', 'DESC']] };
+
 exports.getAllServices = async (req, res) => {
   try {
     const { category, technicianId, search } = req.query;
@@ -66,11 +69,12 @@ exports.getAllServices = async (req, res) => {
     const services = await Service.findAll({
       where: whereConditions,
       include: [
+        PHOTOS,
         {
           model: User,
           as: 'technician',
           where: { isSuspended: false },
-          attributes: ['id', 'firstName', 'lastName', 'location', 'profileImage']
+          attributes: ['id', 'firstName', 'lastName', 'location', 'specialty', 'profileImage', 'isVerified']
         }
       ],
       order: [['createdAt', 'DESC']]
@@ -92,10 +96,11 @@ exports.getServiceById = async (req, res) => {
     
     const service = await Service.findByPk(id, {
       include: [
+        PHOTOS,
         {
           model: User,
           as: 'technician',
-          attributes: ['id', 'firstName', 'lastName', 'location', 'profileImage']
+          attributes: ['id', 'firstName', 'lastName', 'location', 'specialty', 'profileImage', 'isVerified']
         }
       ]
     });
@@ -118,6 +123,7 @@ exports.getServicesByTechnician = async (req, res) => {
     const services = await Service.findAll({
       where: { technicianId, isAvailable: true, moderation: 'published' },
       include: [
+        PHOTOS,
         {
           model: User,
           as: 'technician',
@@ -258,6 +264,7 @@ exports.getMyServices = async (req, res) => {
       where: {
         technicianId: technicianId
       },
+      include: [PHOTOS],
       order: [['createdAt', 'DESC']]
     });
     

@@ -204,7 +204,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             const SizedBox(height: 8),
             Text(title,
                 style:
-                    const TextStyle(color: AppColors.textLight, fontSize: 12))
+                    const TextStyle(color: AppColors.textLight, fontSize: 14))
           ]));
   Widget _insight(IconData icon, String title, String value) => ListTile(
       contentPadding: EdgeInsets.zero,

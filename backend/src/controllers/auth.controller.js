@@ -2,6 +2,7 @@ const { validationResult } = require('express-validator');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { User, Booking, Service, Review, DeviceToken, Verification } = require('../models');
+const { removeDocuments } = require('../utils/identity');
 const { PUBLIC_USER, ownUser } = require('../utils/public-user');
 const { balance, MIN_PAYOUT } = require('../services/money');
 const { sendMail } = require('../utils/mailer');
@@ -307,6 +308,7 @@ exports.deleteAccount = async (req, res) => {
     if ((await balance(user.id)).available >= MIN_PAYOUT) return res.status(409).json({ message: 'Demandez d’abord le versement de vos gains' });
     await DeviceToken.destroy({ where: { userId: user.id } });
     await Verification.destroy({ where: { userId: user.id } });
+    removeDocuments(user.id);
     await Service.update({ isAvailable: false }, { where: { technicianId: user.id } });
     await user.update({
       firstName: 'Compte', lastName: 'supprimé', email: `deleted-${user.id}-${crypto.randomBytes(6).toString('hex')}@deleted.invalid`,

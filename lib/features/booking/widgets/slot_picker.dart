@@ -168,7 +168,7 @@ class _SlotPickerState extends State<SlotPicker> {
                                       ? Colors.white
                                       : AppColors.primaryDark)),
                           Text(DateFormat('MMM', 'fr').format(d),
-                              style: TextStyle(fontSize: 12, color: color)),
+                              style: TextStyle(fontSize: 14, color: color)),
                         ])))));
   }
 

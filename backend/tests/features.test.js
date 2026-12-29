@@ -1,4 +1,4 @@
-const { api, auth, signUp, addService, resetDb, closeDb, models, at } = require('./helpers');
+const { api, auth, signUp, addService, resetDb, closeDb, models, at, sendDocument } = require('./helpers');
 
 let provider; let customer; let admin;
 beforeAll(async () => {
@@ -44,7 +44,7 @@ test('a paid plan does not start without a payment', async () => {
 
 test('verification: a provider sends documents, an administrator decides', async () => {
   expect((await api().post('/api/verification').set(auth(customer)).send({ documents: ['a'] })).status).toBe(403);
-  const sent = await api().post('/api/verification').set(auth(provider)).send({ documents: ['https://files.example/id.jpg'] });
+  const sent = await api().post('/api/verification').set(auth(provider)).send({ documents: [await sendDocument(provider)] });
   expect(sent.status).toBe(200);
   const decide = (who, status) => api().put(`/api/admin/verifications/${sent.body.verification.id}`).set(auth(who)).send({ status });
   expect((await decide(provider, 'approved')).status).toBe(403);
@@ -78,4 +78,38 @@ test('bad input gets an answer instead of a hanging request', async () => {
   expect((await api().get('/api/availability/abc')).status).toBe(400);
   expect((await api().post('/api/auth/login').set('Content-Type', 'application/json').send('{bad')).status).toBe(400);
   expect((await api().get('/api/nothing-here')).status).toBe(404);
+});
+
+test('identity documents: nobody but an administrator can read them, and they go with the account', async () => {
+  const name = await sendDocument(provider);
+  const other = await signUp('technician');
+  const boss = await signUp('admin');
+  expect((await api().get(`/uploads/images/${name}`)).status).toBe(404);
+  expect((await api().get(`/uploads/${name}`)).status).toBe(404);
+  const read = (who) => api().get(`/api/admin/documents/${name}`).set(who ? auth(who) : {});
+  expect((await read()).status).toBe(401);
+  expect((await read(provider)).status).toBe(403);
+  const seen = await read(boss);
+  expect(seen.status).toBe(200);
+  expect(seen.headers['cache-control']).toBe('no-store');
+  expect((await api().get('/api/admin/documents/..%2F..%2Fpackage.json').set(auth(boss))).status).toBe(404);
+  // someone else's document, or a link, is not accepted as one's own
+  for (const documents of [[name], ['https://files.example/id.jpg']]) {
+    expect((await api().post('/api/verification').set(auth(other)).send({ documents })).status).toBe(400);
+  }
+  // a new file replaces the old pictures
+  const second = await sendDocument(provider);
+  expect((await api().post('/api/verification').set(auth(provider)).send({ documents: [second] })).status).toBe(200);
+  expect((await read(boss)).status).toBe(404);
+});
+
+test('every photo of a service reaches the customers', async () => {
+  const service = await addService(provider, { imageUrl: '/uploads/images/a.jpg' });
+  await api().post(`/api/services/${service.id}/images`).set(auth(provider)).send({ imageUrl: '/uploads/images/b.jpg' });
+  for (const url of ['/api/services', `/api/services/technician/${provider.id}`]) {
+    const found = (await api().get(url)).body.find((s) => s.id === service.id);
+    expect(found.images.map((i) => i.imageUrl)).toEqual(['/uploads/images/b.jpg']);
+  }
+  expect((await api().get(`/api/services/${service.id}`)).body.images).toHaveLength(1);
+  expect((await api().get('/api/services/my-services').set(auth(provider))).body.find((s) => s.id === service.id).images).toHaveLength(1);
 });

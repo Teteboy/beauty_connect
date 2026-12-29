@@ -6,7 +6,9 @@ import 'dart:io';
 import 'package:beauty_connect/core/providers/auth_provider.dart';
 import 'package:beauty_connect/core/providers/booking_provider.dart';
 import 'package:beauty_connect/core/providers/favorites_provider.dart';
+import 'package:beauty_connect/core/providers/message_provider.dart';
 import 'package:beauty_connect/core/providers/notification_provider.dart';
+import 'package:beauty_connect/core/providers/review_provider.dart';
 import 'package:beauty_connect/core/providers/service_provider.dart';
 import 'package:beauty_connect/core/utils/format.dart';
 import 'package:beauty_connect/features/booking/screens/booking_detail_screen.dart';
@@ -15,13 +17,37 @@ import 'package:beauty_connect/features/booking/screens/deposit_payment_screen.d
 import 'package:beauty_connect/features/dispute/screens/dispute_screen.dart';
 import 'package:beauty_connect/features/home/screens/customer_home_screen.dart';
 import 'package:beauty_connect/features/home/screens/technician_home_screen.dart';
+import 'package:beauty_connect/features/profile/screens/availability_screen.dart';
 import 'package:beauty_connect/features/profile/screens/earnings_screen.dart';
+import 'package:beauty_connect/features/profile/screens/verification_screen.dart';
 import 'package:beauty_connect/features/profile/screens/payment_methods_screen.dart';
 import 'package:beauty_connect/features/profile/screens/subscription_screen.dart';
 import 'package:beauty_connect/features/services/screens/service_detail_screen.dart';
+import 'package:beauty_connect/features/auth/screens/login_screen.dart';
+import 'package:beauty_connect/features/auth/screens/register_screen.dart';
+import 'package:beauty_connect/features/auth/screens/forgot_password_screen.dart';
+import 'package:beauty_connect/features/booking/screens/bookings_screen.dart';
+import 'package:beauty_connect/features/booking/screens/technician_bookings_screen.dart';
+import 'package:beauty_connect/features/messages/screens/messages_screen.dart';
+import 'package:beauty_connect/features/messages/screens/chat_screen.dart';
+import 'package:beauty_connect/features/notifications/screens/notifications_screen.dart';
+import 'package:beauty_connect/features/onboarding/onboarding_screen.dart';
+import 'package:beauty_connect/features/role_selection/role_selection_screen.dart';
+import 'package:beauty_connect/features/profile/screens/profile_screen.dart';
+import 'package:beauty_connect/features/profile/screens/favorites_screen.dart';
+import 'package:beauty_connect/features/profile/screens/help_support_screen.dart';
+import 'package:beauty_connect/features/profile/screens/privacy_policy_screen.dart';
+import 'package:beauty_connect/features/profile/screens/notification_settings_screen.dart';
+import 'package:beauty_connect/features/review/screens/review_screen.dart';
+import 'package:beauty_connect/features/services/screens/services_screen.dart';
+import 'package:beauty_connect/features/services/screens/my_services_screen.dart';
+import 'package:beauty_connect/features/services/screens/service_form_screen.dart';
+import 'package:beauty_connect/features/services/screens/service_catalogue_screen.dart';
+import 'package:beauty_connect/features/users/screens/users_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -86,6 +112,17 @@ Map<String, dynamic> booking(
       'createdAt': stamp,
       'updatedAt': stamp,
       ...more,
+    };
+
+Map<String, dynamic> message(int from, String content) => {
+      'id': 'm$from',
+      'senderId': from,
+      'receiverId': from == 1 ? 2 : 1,
+      'content': content,
+      'isRead': false,
+      'timestamp': stamp,
+      'createdAt': stamp,
+      'updatedAt': stamp,
     };
 
 /// Un faux serveur : ce qu'il renvoie, et ce que l'application lui a envoyé.
@@ -156,8 +193,53 @@ class Server {
       '/subscriptions/mine' => {
           'subscription': {'plan': 'pro', 'expiresAt': stamp}
         },
-      '/favorites/ids' => {'ids': []},
-      '/notifications' => {'success': true, 'data': []},
+      '/availability/me' => {
+          'availability': [
+            {
+              'dayOfWeek': 1,
+              'isEnabled': true,
+              'slots': ['09:00', '12:00', '14:00', '19:00']
+            },
+            {'dayOfWeek': 0, 'isEnabled': false, 'slots': []}
+          ]
+        },
+      '/verification/status' => {
+          'verification': {'status': 'rejected', 'notes': 'Photo floue'}
+        },
+      '/favorites/ids' => {
+          'ids': [1]
+        },
+      '/services/technician/1' => [service()],
+      '/auth/profile/stats' => {'completed': 12, 'ratingAvg': 4.6},
+      '/auth/users/1' => person(1, 'technician'),
+      '/auth/users' => {
+          'users': [person(1, 'technician')]
+        },
+      '/messages/conversations' => [
+          {
+            'user': person(1, 'technician'),
+            'lastMessage': message(1, 'À demain, pensez à venir cheveux secs'),
+            'unreadCount': 2
+          }
+        ],
+      '/messages/conversations/1' => [
+          message(2, 'Bonjour, faut-il apporter les rajouts ?'),
+          message(1, 'Non, tout est compris dans le prix.'),
+        ],
+      '/notifications' => {
+          'success': true,
+          'data': [
+            {
+              'id': 'n1',
+              'title': 'Rendez-vous confirmé',
+              'message': 'Amina-Christelle vous attend demain à 09:00',
+              'type': 'booking',
+              'isRead': false,
+              'relatedId': 'b1',
+              'createdAt': stamp
+            }
+          ]
+        },
       _ => {'message': 'ok'},
     };
     return http.Response.bytes(utf8.encode(jsonEncode(body)), 200,
@@ -193,15 +275,19 @@ void screen(String name, Widget Function() build,
             ChangeNotifierProvider(create: (_) => BookingProvider()),
             ChangeNotifierProvider(create: (_) => FavoritesProvider()),
             ChangeNotifierProvider(create: (_) => NotificationProvider()),
+            ChangeNotifierProvider(create: (_) => MessageProvider()),
+            ChangeNotifierProvider(create: (_) => ReviewProvider()),
           ],
-          child: MaterialApp(
+          child: MaterialApp.router(
               theme: ThemeData(fontFamily: 'Inter'),
               builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context).copyWith(
                       textScaler: const TextScaler.linear(1.3),
                       disableAnimations: true),
                   child: child!),
-              home: build())));
+              routerConfig: GoRouter(routes: [
+                GoRoute(path: '/', builder: (_, __) => build()),
+              ], errorBuilder: (_, state) => Text('→ ${state.uri}')))));
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -365,4 +451,148 @@ void main() {
     expect(find.textContaining('Remboursement en préparation'), findsOneWidget);
   });
   screen('formule', () => const SubscriptionScreen());
+
+  screen('premières pages', () => const OnboardingScreen(),
+      then: (tester, _) async {
+    await tester.tap(find.text('Suivant'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Une heure vraiment libre'), findsOneWidget);
+  });
+  screen('client ou prestataire', () => const RoleSelectionScreen(),
+      then: (tester, _) async {
+    await tester.tap(find.text('Prendre rendez-vous'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('/register'), findsOneWidget);
+  });
+  screen('connexion : aucun bouton qui ne mène à rien',
+      () => const LoginScreen(), then: (tester, server) async {
+    expect(find.text('Google'), findsNothing);
+    await tapOn(tester, find.text('Se connecter'));
+    await tester.pump();
+    expect(server.sent, isEmpty);
+  });
+  screen('inscription prestataire',
+      () => const RegisterScreen(initialRole: 'technician'));
+  screen('mot de passe oublié', () => const ForgotPasswordScreen());
+  screen('nouveau mot de passe', () => const ResetPasswordScreen(token: ''));
+
+  screen('recherche : un mot sans résultat propose de tout afficher',
+      () => const ServicesScreen(), then: (tester, _) async {
+    expect(find.textContaining('Tresses collées'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pump();
+    await tapOn(tester, find.text('Tout afficher'));
+    await tester.pump();
+    expect(find.textContaining('Tresses collées'), findsOneWidget);
+  });
+  screen('page du prestataire',
+      () => const ServiceCatalogueScreen(serviceId: '1'),
+      then: (tester, _) async {
+    expect(find.text('Identité vérifiée'), findsOneWidget);
+    expect(find.text('Écrire à Amina-Christelle'), findsOneWidget);
+  });
+  screen('une prestation ne se publie pas sans photo',
+      () => const ServiceFormScreen(), then: (tester, server) async {
+    final fields = find.byType(TextFormField);
+    Future<void> fill(int i, String text) async {
+      await tester.ensureVisible(fields.at(i));
+      await tester.enterText(fields.at(i), text);
+    }
+
+    await fill(0, 'Tresses');
+    await fill(1, '8000');
+    await tester.tap(find.text('Publier'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Ajoutez une photo de votre travail.'), findsOneWidget);
+    expect(server.sent, isEmpty);
+  });
+  screen('modifier une prestation',
+      () => const ServiceFormScreen(serviceId: '7'),
+      then: (tester, _) async {
+    expect(find.text('Autres photos'), findsOneWidget);
+  });
+  screen('mes prestations', () => const MyServicesScreen(),
+      given: (s) => s.role = 'technician');
+
+  screen('rendez-vous du client', () => const BookingsScreen(),
+      then: (tester, _) async {
+    expect(find.text('À venir 1'), findsOneWidget);
+    expect(find.text('Confirmé'), findsOneWidget);
+  });
+  screen('agenda : une demande s’accepte depuis la liste',
+      () => const TechnicianBookingsScreen(),
+      given: (s) {
+        s.role = 'technician';
+        s.current = booking(status: 'pending');
+      },
+      then: (tester, server) async {
+        await tapOn(tester, find.text('Accepter'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(server.sent.single, contains('"confirmed"'));
+        await tester.pump(const Duration(milliseconds: 300));
+      });
+  screen('agenda : un client qui n’a pas payé n’est pas à accepter',
+      () => const TechnicianBookingsScreen(),
+      given: (s) {
+        s.role = 'technician';
+        s.current = booking(status: 'pending', fee: 'unpaid');
+      },
+      then: (tester, _) async {
+        expect(find.text('Accepter'), findsNothing);
+      });
+
+  screen('messages', () => const MessagesScreen(), then: (tester, _) async {
+    expect(find.text('Amina-Christelle Njoya Mbarga'), findsOneWidget);
+  });
+  screen('conversation : ni « en ligne » ni « lu » inventés',
+      () => const ChatScreen(userId: '1'), then: (tester, server) async {
+    expect(find.text('Amina-Christelle Njoya Mbarga'), findsOneWidget);
+    expect(find.textContaining('En ligne'), findsNothing);
+    expect(find.textContaining('lu'), findsNothing);
+  });
+  screen('nouveau message', () => const UsersScreen());
+  screen('notifications', () => const NotificationsScreen(),
+      then: (tester, _) async {
+    expect(find.text('à l’instant'), findsOneWidget);
+  });
+
+  screen('profil : les vrais chiffres', () => const ProfileScreen(),
+      then: (tester, _) async {
+    expect(find.text('12 rendez-vous honorés'), findsOneWidget);
+  });
+  screen('profil du prestataire', () => const ProfileScreen(),
+      given: (s) => s.role = 'technician',
+      then: (tester, _) async {
+        expect(find.textContaining('4,6 sur 5'), findsOneWidget);
+        expect(find.text('Ajouter ma photo'), findsOneWidget);
+      });
+  screen('favoris', () => const FavoritesScreen(), then: (tester, _) async {
+    expect(find.textContaining('À partir de'), findsOneWidget);
+  });
+  screen('avis : le vrai rendez-vous',
+      () => const ReviewScreen(bookingId: 'b1'), then: (tester, server) async {
+    expect(find.text('Amina-Christelle Njoya Mbarga'), findsOneWidget);
+    await tester.tap(find.text('Publier'));
+    expect(server.sent, isEmpty);
+  });
+  screen('aide', () => const HelpSupportScreen());
+  screen('confidentialité', () => const PrivacyPolicyScreen());
+  screen('réglage des notifications', () => const NotificationSettingsScreen());
+  screen('horaires : la pause est envoyée au serveur',
+      () => const AvailabilityScreen(), then: (tester, server) async {
+    expect(find.text('19:00'), findsOneWidget);
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(server.sent.single,
+        contains('["09:00","12:00","14:00","19:00"]'));
+  });
+  screen('vérification : le motif du refus vient du serveur',
+      () => const VerificationScreen(), then: (tester, server) async {
+    expect(find.text('Dossier refusé : Photo floue'), findsOneWidget);
+    await tester.tap(find.text('Envoyer'), warnIfMissed: false);
+    expect(server.sent, isEmpty);
+  });
 }

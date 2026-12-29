@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,6 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/navigation.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/ui.dart';
 import '../widgets/service_card.dart';
 
@@ -70,9 +70,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       ]);
     }
     final person = service.technician;
-    final image = service.imageUrl?.isNotEmpty == true
-        ? service.imageUrl
-        : person?.profileImage;
+    final image = Photo.of(service);
     final average = _reviews.isEmpty
         ? null
         : _reviews.fold<num>(0, (sum, r) => sum + (r['rating'] as num)) /
@@ -106,12 +104,13 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
               const SizedBox(width: 8),
             ],
             flexibleSpace: FlexibleSpaceBar(
-                background: image?.isNotEmpty == true
-                    ? CachedNetworkImage(
-                        imageUrl: image!,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => _cover(service))
-                    : _cover(service))),
+                background: GestureDetector(
+                    onTap: image?.isNotEmpty == true
+                        ? () => showPhotos(context, _photos(service), 0)
+                        : null,
+                    child: Photo(image,
+                        label: ServiceCard.category(service.category),
+                        radius: 0)))),
         SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
             sliver: SliverList.list(children: [
@@ -134,19 +133,24 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                       fontSize: 16,
                       height: 1.55,
                       color: AppColors.textMedium)),
+              if (_photos(service).length > 1)
+                Padding(
+                    padding: const EdgeInsets.only(top: 18),
+                    child: SizedBox(
+                        height: 104,
+                        child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _photos(service).length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(width: 10),
+                            itemBuilder: (context, i) => GestureDetector(
+                                onTap: () => showPhotos(
+                                    context, _photos(service), i),
+                                child: Photo(_photos(service)[i],
+                                    label: '', width: 104, height: 104))))),
               const Heading('Avec'),
               Row(children: [
-                CircleAvatar(
-                    radius: 30,
-                    backgroundColor: AppColors.navyBackground,
-                    foregroundImage: person?.profileImage?.isNotEmpty == true
-                        ? NetworkImage(person!.profileImage!)
-                        : null,
-                    child: Text(person?.initials ?? '',
-                        style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary))),
+                Face.of(person, radius: 30),
                 const SizedBox(width: 14),
                 Expanded(
                     child: Column(
@@ -208,15 +212,15 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     );
   }
 
-  Widget _cover(Service service) => ColoredBox(
-      color: AppColors.primary,
-      child: Center(
-          child: Text(ServiceCard.category(service.category),
-              style: const TextStyle(
-                  fontSize: 40,
-                  letterSpacing: -1.5,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white))));
+  /// Les photos du travail ; à défaut, celle de la personne.
+  static List<String> _photos(Service s) {
+    final work = {
+      if (s.imageUrl?.isNotEmpty == true) s.imageUrl!,
+      ...s.images.map((i) => i.imageUrl).where((u) => u.isNotEmpty),
+    }.toList();
+    final cover = Photo.of(s);
+    return work.isEmpty && cover?.isNotEmpty == true ? [cover!] : work;
+  }
 
   Widget _review(dynamic r) {
     final rating = (r['rating'] as num).toInt();

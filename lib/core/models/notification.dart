@@ -90,15 +90,10 @@ class AppNotification {
     final now = DateTime.now();
     final difference = now.difference(createdAt);
 
-    if (difference.inDays > 0) {
-      return '${difference.inDays}d ago';
-    } else if (difference.inHours > 0) {
-      return '${difference.inHours}h ago';
-    } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes}m ago';
-    } else {
-      return 'Just now';
-    }
+    if (difference.inDays > 0) return 'il y a ${difference.inDays} j';
+    if (difference.inHours > 0) return 'il y a ${difference.inHours} h';
+    if (difference.inMinutes > 0) return 'il y a ${difference.inMinutes} min';
+    return 'à l’instant';
   }
 
   AppNotification copyWith({
