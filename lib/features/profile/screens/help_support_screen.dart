@@ -22,12 +22,12 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     _FAQ(
       question: 'Ma demande est-elle confirmée ?',
       answer:
-          'Pas encore. Le prestataire doit accepter votre demande. Vous retrouverez ensuite le statut « Confirmée » dans vos réservations.',
+          'Pas encore. Le prestataire doit accepter votre demande. Vous retrouverez ensuite le statut « Confirmé » dans vos rendez-vous.',
     ),
     _FAQ(
       question: 'Comment annuler un rendez-vous ?',
       answer:
-          'Ouvrez vos réservations, sélectionnez le rendez-vous puis touchez « Annuler ». L\'annulation est possible jusqu\'à 24h avant.',
+          'Ouvrez vos réservations, sélectionnez le rendez-vous puis touchez « Annuler ». Les 500 CFA sont rendus si vous annulez plus de 24 heures avant.',
     ),
     _FAQ(
       question: 'Comment contacter mon prestataire ?',
@@ -37,12 +37,12 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     _FAQ(
       question: 'Comment modifier mon profil ?',
       answer:
-          'Allez dans Mon espace > Modifier le profil pour mettre à jour vos informations.',
+          'Allez dans Profil, puis « Modifier mon profil », pour mettre à jour vos informations.',
     ),
     _FAQ(
       question: 'Comment proposer mes services ?',
       answer:
-          'Créez un compte prestataire puis ajoutez vos prestations depuis « Mes services ».',
+          'Créez un compte prestataire puis ajoutez vos prestations depuis « Prestations ».',
     ),
   ];
 
@@ -63,7 +63,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
             .toList();
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -83,16 +83,6 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'MON ESPACE · ASSISTANCE',
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: AppColors.accent,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.2,
-                                  ),
-                        ),
-                        const SizedBox(height: 2),
                         Text(
                           'Comment vous aider ?',
                           style: Theme.of(context)
@@ -285,45 +275,26 @@ class _FAQItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+    return Theme(
+        data: Theme.of(context).copyWith(dividerColor: AppColors.divider),
         child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-          childrenPadding: EdgeInsets.zero,
-          iconColor: AppColors.accent,
-          collapsedIconColor: AppColors.textLight,
-          title: Text(
-            faq.question,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: AppColors.textDark,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  faq.answer,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textMedium,
-                        height: 1.4,
-                      ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 16),
+            expandedAlignment: Alignment.centerLeft,
+            iconColor: AppColors.primary,
+            collapsedIconColor: AppColors.primary,
+            title: Text(faq.question,
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark)),
+            children: [
+              Text(faq.answer,
+                  style: const TextStyle(
+                      fontSize: 16,
+                      height: 1.5,
+                      color: AppColors.textMedium)),
+            ]));
   }
 }
 

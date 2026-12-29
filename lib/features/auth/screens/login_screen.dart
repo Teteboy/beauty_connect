@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/favorites_provider.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
+import '../widgets/auth_page.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -26,12 +26,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  void _socialUnavailable(String provider) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Connexion $provider bientôt disponible.'),
-        behavior: SnackBarBehavior.floating));
   }
 
   Future<void> _login() async {
@@ -57,52 +51,17 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
-    return Scaffold(
-        body: SafeArea(
-            child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Form(
-          key: _formKey,
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              IconButton(
-                  tooltip: 'Retour',
-                  onPressed: () => context.go('/role-selection'),
-                  icon: const Icon(LucideIcons.arrowLeft, color: AppColors.primary)),
-              const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('BIENVENUE',
-                        style: TextStyle(
-                            color: AppColors.accent,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700)),
-                    Text('Connexion',
-                        style: TextStyle(
-                            color: AppColors.primaryDark,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700)),
-                  ]),
-            ]),
-            const SizedBox(height: 36),
-            const Align(
-                alignment: Alignment.centerLeft,
-                child: AppLogo(size: 64, full: true)),
-            const SizedBox(height: 20),
-            const Text('Bon retour !',
-                style: TextStyle(
-                    color: AppColors.primaryDark,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            const Text('Vos experts préférés n’attendent que vous.'),
-            const SizedBox(height: 32),
+    return AuthPage(
+        title: 'Bon retour',
+        back: '/role-selection',
+        form: _formKey,
+        children: [
             CustomTextField(
                 controller: _emailController,
                 label: 'Adresse e-mail',
                 hintText: 'lea.mballa@gmail.com',
                 keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
                 textInputAction: TextInputAction.next,
                 validator: (value) {
                   if (value?.isEmpty ?? true)
@@ -115,6 +74,8 @@ class _LoginScreenState extends State<LoginScreen> {
             CustomTextField(
                 controller: _passwordController,
                 label: 'Mot de passe',
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.done,
                 obscureText: _obscurePassword,
                 suffixIcon: IconButton(
                   tooltip: _obscurePassword
@@ -143,43 +104,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: const Text('Mot de passe oublié ?'))),
             CustomButton(
                 text: 'Se connecter',
-                backgroundColor: AppColors.primary,
                 isLoading: authProvider.isLoading,
                 onPressed: _login),
-            const SizedBox(height: 32),
-            const Row(children: [
-              Expanded(child: Divider()),
-              Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text('ou continuer avec',
-                      style:
-                          TextStyle(fontSize: 12, color: AppColors.textLight))),
-              Expanded(child: Divider())
-            ]),
-            const SizedBox(height: 24),
-            Row(children: [
-              Expanded(
-                  child: CustomButton(
-                      text: 'Google',
-                      icon: Icons.g_mobiledata,
-                      isOutlined: true,
-                      height: 50,
-                      onPressed: () => _socialUnavailable('Google'))),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: CustomButton(
-                      text: 'Apple',
-                      icon: LucideIcons.apple,
-                      isOutlined: true,
-                      height: 50,
-                      onPressed: () => _socialUnavailable('Apple'))),
-            ]),
-            const SizedBox(height: 32),
-            const Text('Pas encore de compte ?', textAlign: TextAlign.center),
+            const SizedBox(height: 12),
             TextButton(
                 onPressed: () => context.go('/role-selection'),
-                child: const Text('S’inscrire')),
-          ])),
-    )));
+                child: const Text('Créer un compte')),
+        ]);
   }
 }

@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/service.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/service_provider.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/app_header.dart';
 import '../../../core/widgets/search_field.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/segments.dart';
+import '../../../core/widgets/ui.dart';
 import '../widgets/service_card.dart';
 
 class ServicesScreen extends StatefulWidget {
-  final bool showMyServices;
-  const ServicesScreen({super.key, this.showMyServices = false});
+  const ServicesScreen({super.key});
   @override
   State<ServicesScreen> createState() => _ServicesScreenState();
 }
@@ -22,7 +21,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
   String _selectedCategory = 'All';
-  bool _availableOnly = false;
+  String? _fromLink;
+  String? _searchFromLink;
   bool _priceAscending = false;
   bool _topRated = false;
   bool _nearbyFirst = false;
@@ -47,16 +47,16 @@ class _ServicesScreenState extends State<ServicesScreen> {
     'All',
     'Hair',
     'Nails',
-    'Skincare',
+    'Barber',
     'Makeup',
+    'Skincare',
     'Massage',
     'Eyebrows',
     'Eyelashes',
-    'Other',
     'Tattoo',
-    'Barber',
     'Wellness',
-    'Fitness'
+    'Fitness',
+    'Other'
   ];
   String _label(String value) =>
       value == 'All' ? 'Toutes' : ServiceCard.category(value);
@@ -72,13 +72,15 @@ class _ServicesScreenState extends State<ServicesScreen> {
     final params = GoRouterState.of(context).uri.queryParameters;
     final search = params['search'];
     final category = params['category'];
-    if (search != null && search != _searchQuery) {
+    if (search != null && search != _searchFromLink) {
       _searchController.text = search;
-      _searchQuery = search;
+      _searchFromLink = _searchQuery = search;
     }
     if (category != null &&
-        _categories.contains(category) &&
-        category != _selectedCategory) _selectedCategory = category;
+        category != _fromLink &&
+        _categories.contains(category)) {
+      _fromLink = _selectedCategory = category;
+    }
   }
 
   @override
@@ -87,14 +89,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     super.dispose();
   }
 
-  void _loadServices() {
-    final provider = context.read<ServiceProvider>();
-    if (widget.showMyServices) {
-      provider.loadMyServices();
-    } else {
-      provider.fetchServices();
-    }
-  }
+  void _loadServices() => context.read<ServiceProvider>().fetchServices();
 
   List<Service> _filteredServices(List<Service> services) {
     final query = _searchQuery.trim().toLowerCase();
@@ -113,10 +108,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
           service.category.toLowerCase().contains(query) ||
           _label(service.category).toLowerCase().contains(query) ||
           (technician?.fullName.toLowerCase().contains(query) ?? false) ||
+          (technician?.location?.toLowerCase().contains(query) ?? false) ||
           (technician?.specialty?.toLowerCase().contains(query) ?? false);
-      return matchesCategory &&
-          matchesSearch &&
-          (!_availableOnly || service.isAvailable);
+      return matchesCategory && matchesSearch;
     }).toList();
     if (_topRated) {
       result.sort((a, b) => (b.technician?.ratingAvg ?? 0)
@@ -125,11 +119,12 @@ class _ServicesScreenState extends State<ServicesScreen> {
       result.sort((a, b) => a.price.compareTo(b.price));
     }
     if (_nearbyFirst && myCity != null) {
-      result.sort((a, b) {
-        final aNear = _cityOf(a.technician?.location) == myCity ? 0 : 1;
-        final bNear = _cityOf(b.technician?.location) == myCity ? 0 : 1;
-        return aNear.compareTo(bNear);
-      });
+      // deux groupes, pour garder l'ordre choisi dans chacun
+      bool near(Service s) => _cityOf(s.technician?.location) == myCity;
+      return [
+        ...result.where(near),
+        ...result.where((s) => !near(s)),
+      ];
     }
     return result;
   }
@@ -145,259 +140,118 @@ class _ServicesScreenState extends State<ServicesScreen> {
     return location.split(',').first.trim().toLowerCase();
   }
 
-  void _showCategoryFilters() {
-    var category = _selectedCategory;
-    var availableOnly = _availableOnly;
-    var priceAscending = _priceAscending;
-    var topRated = _topRated;
-    var nearbyFirst = _nearbyFirst;
-
+  /// Tris et disponibilité ; la catégorie se choisit directement dans la page.
+  void _filters() {
+    var next = (_priceAscending, _topRated, _nearbyFirst);
     showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (sheetContext) => StatefulBuilder(
-            builder: (context, setSheetState) => DraggableScrollableSheet(
-                expand: false,
-                initialChildSize: 0.75,
-                maxChildSize: 0.92,
-                minChildSize: 0.5,
-                builder: (context, scrollController) => Column(children: [
-                  Expanded(
-                      child: SingleChildScrollView(
-                          controller: scrollController,
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Filtres',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineSmall),
-                                const SizedBox(height: 18),
-                                Text('Catégorie',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium),
-                                const SizedBox(height: 10),
-                                Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: _categories
-                                        .map((c) => ChoiceChip(
-                                            label: Text(_label(c)),
-                                            selected: c == category,
-                                            showCheckmark: false,
-                                            onSelected: (_) =>
-                                                setSheetState(() =>
-                                                    category = c)))
-                                        .toList()),
-                                const SizedBox(height: 20),
-                                Text('Trier par',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium),
-                                const SizedBox(height: 10),
-                                Wrap(spacing: 8, runSpacing: 8, children: [
-                                  ChoiceChip(
-                                      label: const Text('Prix croissant'),
-                                      selected: priceAscending,
-                                      showCheckmark: false,
-                                      onSelected: (_) => setSheetState(() =>
-                                          priceAscending = !priceAscending)),
-                                  ChoiceChip(
-                                      label: const Text('Meilleures notes'),
-                                      selected: topRated,
-                                      showCheckmark: false,
-                                      onSelected: (_) => setSheetState(
-                                          () => topRated = !topRated)),
-                                  ChoiceChip(
-                                      label:
-                                          const Text('Près de moi d’abord'),
-                                      selected: nearbyFirst,
-                                      showCheckmark: false,
-                                      onSelected: (_) => setSheetState(
-                                          () => nearbyFirst = !nearbyFirst)),
-                                ]),
-                                const SizedBox(height: 20),
-                                Text('Disponibilité',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium),
-                                const SizedBox(height: 10),
-                                ChoiceChip(
-                                    label: const Text(
-                                        'Disponibles uniquement'),
-                                    selected: availableOnly,
-                                    showCheckmark: false,
-                                    onSelected: (_) => setSheetState(
-                                        () => availableOnly = !availableOnly)),
-                              ]))),
-                  Padding(
-                      padding:
-                          const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                      child: SafeArea(
-                          top: false,
-                          child: Row(children: [
-                            Expanded(
-                                child: OutlinedButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _selectedCategory = 'All';
-                                        _availableOnly = false;
-                                        _priceAscending = false;
-                                        _topRated = false;
-                                        _nearbyFirst = false;
-                                        _searchQuery = '';
-                                        _searchController.clear();
-                                      });
-                                      Navigator.pop(sheetContext);
-                                    },
-                                    child: const Text('Réinitialiser'))),
-                            const SizedBox(width: 12),
-                            Expanded(
-                                flex: 2,
-                                child: ElevatedButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _selectedCategory = category;
-                                        _availableOnly = availableOnly;
-                                        _priceAscending = priceAscending;
-                                        _topRated = topRated;
-                                        _nearbyFirst = nearbyFirst;
-                                      });
-                                      Navigator.pop(sheetContext);
-                                    },
-                                    child: const Text('Appliquer'))),
-                          ]))),
-                ]))));
+        builder: (sheet) => StatefulBuilder(
+            builder: (context, set) => SafeArea(
+                child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Affiner',
+                              style: TextStyle(
+                                  fontSize: 26,
+                                  letterSpacing: -0.9,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primaryDark)),
+                          _switch('Moins cher d’abord', next.$1,
+                              (v) => set(() => next = (v, false, next.$3))),
+                          _switch('Mieux notés d’abord', next.$2,
+                              (v) => set(() => next = (false, v, next.$3))),
+                          _switch('Dans ma ville d’abord', next.$3,
+                              (v) => set(() => next = (next.$1, next.$2, v))),
+                          const SizedBox(height: 14),
+                          CustomButton(
+                              text: 'Voir les résultats',
+                              onPressed: () {
+                                setState(() {
+                                  _priceAscending = next.$1;
+                                  _topRated = next.$2;
+                                  _nearbyFirst = next.$3;
+                                });
+                                Navigator.pop(sheet);
+                              }),
+                        ])))));
   }
+
+  Widget _switch(String label, bool value, ValueChanged<bool> onChanged) =>
+      SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(label,
+              style:
+                  const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          value: value,
+          activeTrackColor: AppColors.primary,
+          onChanged: onChanged);
 
   void _reset() => setState(() {
         _searchController.clear();
         _searchQuery = '';
         _selectedCategory = 'All';
-        _availableOnly = false;
         _priceAscending = false;
         _topRated = false;
         _nearbyFirst = false;
       });
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-          body: SafeArea(
-              child: Column(children: [
-        AppHeader(
-            title: widget.showMyServices ? 'Mes services' : 'Recherche',
-            showNotification: !widget.showMyServices,
-            showBack: widget.showMyServices,
-            trailing: widget.showMyServices
-                ? IconButton(
-                    onPressed: () => context.go('/add-service'),
-                    icon: const Icon(LucideIcons.plus))
-                : null),
-        Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SearchField(
-                controller: _searchController,
-                hintText: 'Rechercher un service ou prestataire',
-                onChanged: (value) => setState(() => _searchQuery = value),
-                onFilterTap: _showCategoryFilters)),
-        SizedBox(
-            height: 68,
-            child: ListView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                scrollDirection: Axis.horizontal,
-                children: [
-                  _chip(
-                      _selectedCategory == 'All'
-                          ? 'Catégorie'
-                          : _label(_selectedCategory),
-                      _showCategoryFilters,
-                      _selectedCategory != 'All',
-                      dropdown: true),
-                  _chip(
-                      'Prix',
-                      () => setState(() => _priceAscending = !_priceAscending),
-                      _priceAscending),
-                  _chip('Note',
-                      () => setState(() => _topRated = !_topRated), _topRated),
-                  _chip(
-                      'Disponible',
-                      () => setState(() => _availableOnly = !_availableOnly),
-                      _availableOnly),
-                  _chip('Distance',
-                      () => setState(() => _nearbyFirst = !_nearbyFirst),
-                      _nearbyFirst),
-                ])),
-        Expanded(
-            child: Consumer<ServiceProvider>(builder: (context, provider, _) {
-          final source =
-              widget.showMyServices ? provider.myServices : provider.services;
-          final services = _filteredServices(source);
-          if (provider.isLoading && source.isEmpty)
-            return const Center(child: CircularProgressIndicator());
-          if (provider.error != null && source.isEmpty)
-            return Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(LucideIcons.circleAlert, color: AppColors.error, size: 48),
-              const SizedBox(height: 16),
-              const Text('Impossible de charger les services.'),
-              TextButton(
-                  onPressed: _loadServices, child: const Text('Réessayer'))
-            ]));
-          return RefreshIndicator(
-              onRefresh: () async => _loadServices(),
-              child: services.isEmpty
-                  ? ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(32),
-                      children: [
-                          const SizedBox(height: 80),
-                          const Icon(LucideIcons.searchX,
-                              size: 64, color: AppColors.primary),
-                          const SizedBox(height: 24),
-                          Text('Aucun résultat',
-                              textAlign: TextAlign.center,
-                              style:
-                                  Theme.of(context).textTheme.headlineMedium),
-                          const SizedBox(height: 12),
-                          const Text(
-                              'Rien ici pour l’instant. Essayez une autre recherche ou modifiez vos filtres.',
-                              textAlign: TextAlign.center),
-                          const SizedBox(height: 24),
-                          CustomButton(
-                              text: 'Découvrir les services',
-                              isOutlined: true,
-                              onPressed: _reset)
-                        ])
-                  : ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                      itemCount: services.length,
-                      itemBuilder: (context, index) {
-                        final service = services[index];
-                        return ServiceCard(
-                            service: service,
-                            actionLabel: 'Voir profil',
-                            onAction: () => context.go(
-                                '/service-catalogue/${service.technicianId}'));
-                      }));
-        })),
-      ])));
-  Widget _chip(String label, VoidCallback onTap, bool selected,
-          {bool dropdown = false}) =>
-      Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ActionChip(
-          label: Text(label),
-          avatar: Icon(
-              dropdown ? LucideIcons.chevronDown : LucideIcons.slidersHorizontal,
-              size: 14, color: selected ? Colors.white : AppColors.primary),
-          backgroundColor:
-              selected ? AppColors.primary : AppColors.navyBackground,
-          side: BorderSide.none,
-          labelStyle:
-              TextStyle(color: selected ? Colors.white : AppColors.primary),
-          onPressed: onTap));
+  Widget build(BuildContext context) {
+    final provider = context.watch<ServiceProvider>();
+    final found = _filteredServices(provider.services);
+    return Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+            bottom: false,
+            child: RefreshIndicator(
+                onRefresh: provider.fetchServices,
+                child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    slivers: [
+                      SliverToBoxAdapter(
+                          child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                              child: SearchField(
+                                  controller: _searchController,
+                                  hintText: 'Tresses, barbe, Bonapriso…',
+                                  onChanged: (v) =>
+                                      setState(() => _searchQuery = v),
+                                  onFilterTap: _filters))),
+                      SliverToBoxAdapter(
+                          child: Segments(
+                              items: [
+                            for (final c in _categories) (_label(c), 0)
+                          ],
+                              selected: _categories.indexOf(_selectedCategory),
+                              onSelected: (i) => setState(
+                                  () => _selectedCategory = _categories[i]))),
+                      SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                          sliver: provider.isLoading && provider.services.isEmpty
+                              ? const SliverToBoxAdapter(
+                                  child: Skeleton(height: 112, count: 4))
+                              : provider.error != null &&
+                                      provider.services.isEmpty
+                                  ? SliverToBoxAdapter(
+                                      child: EmptyView.failed(_loadServices))
+                                  : found.isEmpty
+                                      ? SliverToBoxAdapter(
+                                          child: EmptyView(
+                                              title: 'Aucun résultat',
+                                              message:
+                                                  'Essayez un autre mot ou une autre catégorie.',
+                                              action: 'Tout afficher',
+                                              onAction: _reset))
+                                      : SliverList.builder(
+                                          itemCount: found.length,
+                                          itemBuilder: (_, i) =>
+                                              ServiceCard(service: found[i]))),
+                    ]))));
+  }
 }

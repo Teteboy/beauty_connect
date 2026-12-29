@@ -1,4 +1,5 @@
 const express = require('express');
+const { documentPath } = require('../utils/identity');
 const router = express.Router();
 const { User, Booking, Service, Review, Verification, ContactRequest, Payment, Payout, Dispute, LedgerEntry } = require('../models');
 const { Op } = require('sequelize');
@@ -9,6 +10,14 @@ const auth = require('../middleware/auth.middleware');
 const admin = require('../middleware/admin.middleware');
 
 router.use(auth, admin);
+
+// An identity document: only here, never at a public address
+router.get('/documents/:name', (req, res) => {
+  const file = documentPath(req.params.name);
+  if (!file) return res.status(404).json({ message: 'Pièce introuvable' });
+  res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  return res.sendFile(file, { cacheControl: false });
+});
 
 // Vue d'ensemble du tableau de bord
 router.get('/overview', async (req, res) => {

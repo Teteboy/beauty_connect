@@ -1,150 +1,69 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../../../core/providers/service_provider.dart';
-import '../../../core/providers/favorites_provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/photos.dart';
 import '../../services/widgets/service_card.dart';
 
+/// Une rangée de grandes photos ; celles qui en ont une passent devant.
 class FeaturedServices extends StatelessWidget {
   const FeaturedServices({super.key});
+
   @override
-  Widget build(BuildContext context) =>
-      Consumer<ServiceProvider>(builder: (context, provider, _) {
-        if (provider.isLoading)
-          return const SizedBox(
-              height: 240, child: Center(child: CircularProgressIndicator()));
-        if (provider.services.isEmpty)
-          return const SizedBox(
-              height: 160,
-              child: Center(
-                  child: Text('Aucun talent à découvrir pour le moment.')));
-        final seen = <int>{};
-        final services = provider.services
-            .where((s) => seen.add(s.technicianId))
-            .take(8)
-            .toList();
-        return SizedBox(
-            height: 280,
-            child: ListView.separated(
-              physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics()),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              scrollDirection: Axis.horizontal,
-              itemCount: services.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final service = services[index];
-                final tech = service.technician;
-                final image =
-                    service.imageUrl ?? service.technician?.profileImage;
-                return GestureDetector(
-                    onTap: () => context
-                        .go('/service-catalogue/${service.technicianId}'),
-                    child: Container(
-                      width: 280,
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: AppColors.cardShadow,
-                          border: Border.all(color: AppColors.divider)),
+  Widget build(BuildContext context) {
+    final all = context.watch<ServiceProvider>().services;
+    final services = [
+      ...all.where((s) => Photo.of(s)?.isNotEmpty == true),
+      ...all.where((s) => Photo.of(s)?.isNotEmpty != true),
+    ].take(8).toList();
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
+    return SizedBox(
+        height: 230 + 78 * scale,
+        child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            itemCount: services.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            itemBuilder: (context, i) {
+              final s = services[i];
+              return SizedBox(
+                  width: 190,
+                  child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => context.push('/service/${s.id}'),
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Stack(children: [
-                              SizedBox(
-                                  height: 142,
-                                  width: double.infinity,
-                                  child: image != null && image.isNotEmpty
-                                      ? CachedNetworkImage(
-                                          imageUrl: image,
-                                          fit: BoxFit.cover,
-                                          errorWidget: (_, __, ___) =>
-                                              _placeholder())
-                                      : _placeholder()),
-                              Positioned(
-                                  top: 10,
-                                  right: 10,
-                                  child: Consumer<FavoritesProvider>(
-                                      builder: (context, favorites, _) {
-                                    return GestureDetector(
-                                        onTap: () => favorites.toggle(
-                                            '${service.technicianId}'),
-                                        child: Container(
-                                            width: 32,
-                                            height: 32,
-                                            decoration: const BoxDecoration(
-                                                color: Colors.white,
-                                                shape: BoxShape.circle),
-                                            child: Icon(
-                                        favorites.isFavorite(service.technicianId)
-                                            ? Icons.favorite
-                                            : Icons.favorite_border,
-                                                size: 16,
-                                                color: AppColors.accent)));
-                                  })),
-                            ]),
-                            Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                    12, 10, 12, 0),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                          tech?.fullName ?? service.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                  color: AppColors.primary,
-                                                  fontWeight: FontWeight.w700)),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                          '${ServiceCard.category(service.category)}${tech?.location == null ? '' : ' · ${tech!.location}'}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall),
-                                      const SizedBox(height: 5),
-                                      Row(children: [
-                                        const Icon(LucideIcons.star,
-                                            size: 13, color: AppColors.amber),
-                                        const SizedBox(width: 3),
-                                        Expanded(
-                                            child: Text(
-                                          tech?.ratingAvg != null
-                                              ? '${tech!.ratingAvg!.toStringAsFixed(1).replaceAll('.', ',')} (${tech.reviewsCount} avis)'
-                                              : 'Nouveau',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                  color: AppColors.textMedium),
-                                        )),
-                                      ]),
-                                      const SizedBox(height: 7),
-                                      Text(
-                                          'À partir de ${ServiceCard.price(service.price)}',
-                                          style: const TextStyle(
-                                              color: AppColors.primary,
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 13)),
-                                    ])),
-                          ]),
-                    ));
-              },
-            ));
-      });
-  Widget _placeholder() => const ColoredBox(
-      color: AppColors.navyBackground,
-      child: Icon(LucideIcons.flower, color: AppColors.primary, size: 40));
+                            Photo(Photo.of(s),
+                                label: ServiceCard.category(s.category),
+                                width: 190,
+                                height: 220,
+                                radius: 20),
+                            const SizedBox(height: 10),
+                            Text(s.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 16,
+                                    height: 1.25,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textDark)),
+                            Text(s.technician?.fullName ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    height: 1.3,
+                                    color: AppColors.textMedium)),
+                            Text(cfa(s.price),
+                                style: const TextStyle(
+                                    fontSize: 15,
+                                    height: 1.4,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryDark)),
+                          ])));
+            }));
+  }
 }

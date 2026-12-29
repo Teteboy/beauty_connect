@@ -36,14 +36,15 @@ exports.assertTransition = (booking, to, actor) => {
   if (to === 'completed' && booking.dateTime > nowWallClock()) throw new BookingError(409, 'Une réservation ne peut pas être terminée avant son début');
 };
 
-/** The opening minutes of that day, or null when closed. Providers who set no hours get the default ones. */
+/** The opening minutes of that day (four times, sorted, mean a break between the middle two), or null when closed. Providers who set no hours get the default ones. */
 async function openingHours(technicianId, date, transaction) {
   const days = await Availability.findAll({ where: { userId: technicianId }, transaction });
   const day = days.find((d) => d.dayOfWeek === date.getUTCDay());
   if (days.length && !day?.isEnabled) return null;
   const [open, close] = day?.slots?.length >= 2 ? [day.slots[0], day.slots[day.slots.length - 1]] : DEFAULT_HOURS;
   if (minutes(open) === null || minutes(close) === null) return null;
-  return { open, close, from: minutes(open), to: minutes(close) };
+  const pause = day?.slots?.length === 4 ? day.slots.slice(1, 3).map(minutes) : null;
+  return { open, close, from: minutes(open), to: minutes(close), duringPause: (start, end) => !!pause && start < pause[1] && end > pause[0] };
 }
 
 /** Bookings that hold time between `start` and `end`, as [start, end] in milliseconds. */
@@ -76,7 +77,7 @@ exports.freeSlots = async (service, day) => {
   for (let m = hours.from; m + service.durationMinutes <= hours.to; m += SLOT_MIN) {
     const start = midnight + m * 60000;
     const end = start + service.durationMinutes * 60000;
-    if (start <= now || busy.some(([a, b]) => a < end && b > start)) continue;
+    if (start <= now || hours.duringPause(m, m + service.durationMinutes) || busy.some(([a, b]) => a < end && b > start)) continue;
     slots.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   }
   return slots;
@@ -98,6 +99,7 @@ exports.withFreeSlot = ({ service, dateTime, exceptId }, save) => sequelize.tran
   if (startMin < hours.from || startMin + durationMinutes > hours.to) {
     throw new BookingError(409, `Le prestataire est ouvert de ${hours.open} à ${hours.close} et la prestation dure ${durationMinutes} minutes`);
   }
+  if (hours.duringPause(startMin, startMin + durationMinutes)) throw new BookingError(409, 'Le prestataire est en pause à cette heure');
   const start = dateTime.getTime();
   const busy = await busyTimes(technicianId, start, start + durationMinutes * 60000, { exceptId, transaction });
   if (busy.length) throw new BookingError(409, 'Cet horaire est déjà réservé : choisissez-en un autre');

@@ -49,11 +49,11 @@ class _MainLayoutState extends State<MainLayout> {
       _NavItem(
         icon: isCustomer
             ? LucideIcons.home400
-            : LucideIcons.layoutDashboard400,
+            : LucideIcons.home400,
         activeIcon: isCustomer
             ? LucideIcons.home400
-            : LucideIcons.layoutDashboard400,
-        label: isCustomer ? 'Accueil' : 'Dashboard',
+            : LucideIcons.home400,
+        label: isCustomer ? 'Accueil' : 'Accueil',
       ),
       _NavItem(
         icon: isCustomer ? LucideIcons.search400 : LucideIcons.scissors400,
@@ -63,7 +63,7 @@ class _MainLayoutState extends State<MainLayout> {
       const _NavItem(
         icon: LucideIcons.calendar400,
         activeIcon: LucideIcons.calendar400,
-        label: 'Réservations',
+        label: 'Agenda',
       ),
       const _NavItem(
         icon: LucideIcons.messageCircle400,
@@ -109,8 +109,8 @@ class _MainLayoutState extends State<MainLayout> {
                             : Icon(
                                 active ? item.activeIcon : item.icon,
                                 color: active
-                                    ? AppColors.accent
-                                    : AppColors.textLight,
+                                    ? AppColors.primary
+                                    : AppColors.textMedium,
                                 size: 24,
                               ),
                         const SizedBox(height: 4),
@@ -119,11 +119,11 @@ class _MainLayoutState extends State<MainLayout> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight:
                                 active ? FontWeight.w700 : FontWeight.w500,
                             color:
-                                active ? AppColors.accent : AppColors.textLight,
+                                active ? AppColors.primary : AppColors.textMedium,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -198,7 +198,7 @@ class _MessageIcon extends StatelessWidget {
 
     final iconWidget = Icon(
       icon,
-      color: active ? AppColors.accent : AppColors.textLight,
+      color: active ? AppColors.primary : AppColors.textMedium,
       size: 24,
     );
     if (unreadCount <= 0) return iconWidget;
@@ -221,7 +221,7 @@ class _MessageIcon extends StatelessWidget {
               unreadCount > 99 ? '99+' : unreadCount.toString(),
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 9,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
               textAlign: TextAlign.center,

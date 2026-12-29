@@ -1,539 +1,247 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/favorites_provider.dart';
 import '../../../core/providers/service_provider.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/photos.dart';
+import '../../../core/widgets/ui.dart';
 
-class ProfileScreen extends StatelessWidget {
+/// Mon compte.
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
-      body: SafeArea(
-        child: Consumer<AuthProvider>(
-          builder: (context, authProvider, _) {
-            final user = authProvider.user;
-
-            if (user == null) {
-              return Center(
-                child: Text(
-                  'Veuillez vous connecter pour voir votre profil',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              );
-            }
-
-            final imageUrl = user.profileImage;
-            final initials =
-                '${user.firstName.isNotEmpty ? user.firstName[0] : ''}'
-                '${user.lastName.isNotEmpty ? user.lastName[0] : ''}';
-            final roleLabel =
-                user.role == 'technician' ? 'Prestataire' : 'Client';
-            final location =
-                (user.location != null && user.location!.isNotEmpty)
-                    ? ' · ${user.location}'
-                    : '';
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'MON ESPACE · ${user.role == 'technician' ? 'PRESTATAIRE' : 'CLIENT'}',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: AppColors.accent,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.2,
-                            ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Mon espace',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineMedium
-                            ?.copyWith(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                    child: Column(
-                      children: [
-                        // Navy profile card
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            gradient: AppColors.primaryGradient,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: AppColors.cardShadow,
-                          ),
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  _ProfileAvatar(
-                                    imageUrl: imageUrl,
-                                    initials: initials.isEmpty ? 'U' : initials,
-                                    onEdit: () => context.go('/edit-profile'),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '${user.firstName} ${user.lastName}'
-                                              .trim(),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleLarge
-                                              ?.copyWith(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '$roleLabel$location',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.copyWith(
-                                                color: Colors.white
-                                                    .withValues(alpha: 0.85),
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              const Row(
-                                children: [
-                                  Expanded(
-                                    child: _Stat(
-                                        number: '4',
-                                        label: 'réservations effectuées'),
-                                  ),
-                                  SizedBox(width: 16),
-                                  Expanded(
-                                    child: _Stat(
-                                        number: '8',
-                                        label: 'prestataires favoris'),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (user.isTechnician)
-                          _TechnicianExtras(user: user),
-                        const SizedBox(height: 24),
-
-                        // Menu list
-                        _MenuItem(
-                          title: 'Modifier le profil',
-                          onTap: () => context.go('/edit-profile'),
-                        ),
-                        if (user.isCustomer)
-                          _MenuItem(
-                            title: 'Mes favoris',
-                            subtitle: 'Vos talents à retrouver',
-                            onTap: () => context.push('/favorites'),
-                          ),
-                        if (user.isTechnician) ...[
-                          _MenuItem(
-                            title: 'Mes disponibilités',
-                            subtitle: 'Horaires chaque semaine',
-                            onTap: () => context.push('/availability'),
-                          ),
-                          _MenuItem(
-                            title: 'Vérification du profil',
-                            subtitle: 'Dossier de vérification',
-                            onTap: () => context.push('/verification'),
-                          ),
-                          _MenuItem(
-                            title: 'Abonnement et visibilité',
-                            subtitle: 'Développer mon activité',
-                            onTap: () => context.push('/subscription'),
-                          ),
-                        ],
-                        _MenuItem(
-                          title: 'Paiements',
-                          subtitle: 'Payés, en attente et remboursés',
-                          onTap: () => context.push('/payment-methods'),
-                        ),
-                        if (user.role == 'technician')
-                          _MenuItem(
-                            title: 'Gains',
-                            subtitle: 'Solde et versements',
-                            onTap: () => context.push('/earnings'),
-                          ),
-                        _MenuItem(
-                          title: 'Notifications',
-                          onTap: () => context.go('/notification-settings'),
-                        ),
-                        _MenuItem(
-                          title: 'Préférences WhatsApp',
-                          subtitle: 'Numéro et consentements',
-                          onTap: () => context.push('/whatsapp-preferences'),
-                        ),
-                        _MenuItem(
-                          title: 'Confidentialité et sécurité',
-                          onTap: () => context.go('/privacy'),
-                        ),
-                        _MenuItem(
-                          title: 'Aide & Support',
-                          onTap: () => context.go('/help'),
-                        ),
-                        _MenuItem(
-                          title: 'Se déconnecter',
-                          isDestructive: true,
-                          trailing: const Icon(LucideIcons.logOut,
-                              color: AppColors.error, size: 20),
-                          onTap: () async {
-                            await authProvider.logout();
-                            context.read<FavoritesProvider>().reset();
-                            if (context.mounted) context.go('/login');
-                          },
-                        ),
-
-                        const SizedBox(height: 24),
-                        Text(
-                          'BeautyConnect · Votre beauté, notre connexion',
-                          textAlign: TextAlign.center,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textLight,
-                                  ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
+  State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _TechnicianExtras extends StatefulWidget {
-  final dynamic user;
-  const _TechnicianExtras({required this.user});
+class _ProfileScreenState extends State<ProfileScreen> {
+  Map<String, dynamic>? _stats;
 
-  @override
-  State<_TechnicianExtras> createState() => _TechnicianExtrasState();
-}
-
-class _TechnicianExtrasState extends State<_TechnicianExtras> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-        (_) => context.read<ServiceProvider>().loadMyServices());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (context.read<AuthProvider>().user?.isTechnician == true) {
+      context.read<ServiceProvider>().loadMyServices();
+    }
+    try {
+      final stats = await ApiService.get('/auth/profile/stats');
+      if (mounted) setState(() => _stats = stats as Map<String, dynamic>);
+    } catch (_) {
+      // sans chiffres, la page reste entière
+    }
+  }
+
+  /// Seulement les chiffres que le serveur connaît.
+  String? _figures(bool provider) {
+    final s = _stats;
+    if (s == null) return null;
+    final done = (s['completed'] as num?)?.toInt() ?? 0;
+    final rating = s['ratingAvg'] as num?;
+    return [
+      switch (done) {
+        0 => 'Aucun rendez-vous honoré',
+        1 => '1 rendez-vous honoré',
+        _ => '$done rendez-vous honorés',
+      },
+      if (provider && rating != null)
+        '${rating.toStringAsFixed(1).replaceAll('.', ',')} sur 5',
+    ].join(', ');
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = widget.user;
-    final services = context.watch<ServiceProvider>().myServices;
-    final images = services
-        .expand((s) => [
-              if (s.imageUrl?.isNotEmpty == true) s.imageUrl!,
-              ...s.images.map((i) => i.imageUrl).where((u) => u.isNotEmpty),
-            ])
-        .toSet()
-        .toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _pill(user.specialty ?? 'Beauté'),
-            if (user.location != null && user.location!.isNotEmpty)
-              _pill(user.location!),
-          ],
-        ),
-        if (user.bio != null && user.bio!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(user.bio!,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: AppColors.textMedium, height: 1.5)),
-        ],
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(
-              child: CustomButton(
-                  text: 'Modifier mon profil',
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  onPressed: () => context.go('/edit-profile'))),
-          const SizedBox(width: 12),
-          Expanded(
-              child: CustomButton(
-                  text: 'Aperçu public',
-                  isOutlined: true,
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  onPressed: () =>
-                      context.go('/service-catalogue/${user.id}'))),
-        ]),
-        const SizedBox(height: 20),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('Mon portfolio',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(color: AppColors.primary)),
-          GestureDetector(
-              onTap: () => context.go('/my-services'),
-              child: const Text('Gérer',
-                  style: TextStyle(
-                      color: AppColors.accent, fontWeight: FontWeight.w700))),
-        ]),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 110,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: images.length + 1,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              if (index == images.length) {
-                return GestureDetector(
-                  onTap: () => context.go('/my-services'),
-                  child: Container(
-                    width: 110,
-                    decoration: BoxDecoration(
-                        color: AppColors.navyBackground,
-                        borderRadius: BorderRadius.circular(16)),
-                    child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(LucideIcons.plus, color: AppColors.primary),
-                          SizedBox(height: 4),
-                          Text('Ajouter',
-                              style: TextStyle(
-                                  color: AppColors.primary, fontSize: 11)),
-                        ]),
-                  ),
-                );
-              }
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: CachedNetworkImage(
-                  imageUrl: images[index],
-                  width: 110,
-                  height: 110,
-                  fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => Container(
-                      width: 110, color: AppColors.navyBackground),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _pill(String label) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-            color: AppColors.navyBackground,
-            borderRadius: BorderRadius.circular(20)),
-        child: Text(label,
-            style: const TextStyle(
-                color: AppColors.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.w700)),
-      );
-}
-
-class _ProfileAvatar extends StatelessWidget {
-  final String? imageUrl;
-  final String initials;
-  final VoidCallback onEdit;
-
-  const _ProfileAvatar({
-    required this.imageUrl,
-    required this.initials,
-    required this.onEdit,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
-
-    return SizedBox(
-      width: 84,
-      height: 84,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          CircleAvatar(
-            radius: 40,
-            backgroundColor: Colors.white,
-            backgroundImage:
-                hasImage ? CachedNetworkImageProvider(imageUrl!) : null,
-            child: hasImage
-                ? null
-                : Text(
-                    initials.toUpperCase(),
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-          ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Material(
-              color: AppColors.accent,
-              shape: const CircleBorder(),
-              elevation: 3,
-              child: InkWell(
-                onTap: onEdit,
-                customBorder: const CircleBorder(),
-                child: const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child:
-                      Icon(LucideIcons.pencil, color: Colors.white, size: 15),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  final String number;
-  final String label;
-
-  const _Stat({required this.number, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          number,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white.withValues(alpha: 0.85),
-              ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MenuItem extends StatelessWidget {
-  final String title;
-  final String? subtitle;
-  final bool isDestructive;
-  final Widget? trailing;
-  final VoidCallback onTap;
-
-  const _MenuItem({
-    required this.title,
-    this.subtitle,
-    this.isDestructive = false,
-    this.trailing,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isDestructive ? AppColors.error : AppColors.textDark;
-
-    return Column(
-      children: [
-        InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final user = context.watch<AuthProvider>().user;
+    if (user == null) {
+      return const Scaffold(
+          body: SafeArea(
+              child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Skeleton(height: 90, count: 4))));
+    }
+    final provider = user.isTechnician;
+    final figures = _figures(provider);
+    final photos = provider
+        ? context
+            .watch<ServiceProvider>()
+            .myServices
+            .expand((s) => [
+                  if (s.imageUrl?.isNotEmpty == true) s.imageUrl!,
+                  ...s.images
+                      .map((i) => i.imageUrl)
+                      .where((u) => u.isNotEmpty),
+                ])
+            .toSet()
+            .toList()
+        : const <String>[];
+    return Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+            child: RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
                     children: [
-                      Text(
-                        title,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  color: color,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                      ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textMedium,
-                                  ),
-                        ),
+                      Row(children: [
+                        InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => context.push('/edit-profile'),
+                            child: Semantics(
+                                label: 'Changer ma photo',
+                                child: Stack(children: [
+                                  Face.of(user, radius: 44),
+                                  const Positioned(
+                                      right: 0,
+                                      bottom: 0,
+                                      child: CircleAvatar(
+                                          radius: 15,
+                                          backgroundColor: AppColors.primary,
+                                          child: Icon(LucideIcons.camera,
+                                              size: 15,
+                                              color: Colors.white))),
+                                ]))),
+                        const SizedBox(width: 18),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text(user.fullName,
+                                  style: const TextStyle(
+                                      fontSize: 26,
+                                      height: 1.12,
+                                      letterSpacing: -0.9,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primaryDark)),
+                              const SizedBox(height: 4),
+                              Text(
+                                  [
+                                    if (provider &&
+                                        user.specialty?.isNotEmpty == true)
+                                      user.specialty!,
+                                    if (user.location?.isNotEmpty == true)
+                                      user.location!,
+                                  ].join(', '),
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      color: AppColors.textMedium)),
+                              if (figures != null)
+                                Text(figures,
+                                    style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary)),
+                            ])),
+                      ]),
+                      if (provider) ...[
+                        if (user.profileImage?.isNotEmpty != true)
+                          Padding(
+                              padding: const EdgeInsets.only(top: 20),
+                              child: EmptyView(
+                                  title: 'Montrez votre visage',
+                                  message:
+                                      'Les clients réservent plus facilement chez quelqu’un qu’ils voient.',
+                                  action: 'Ajouter ma photo',
+                                  onAction: () =>
+                                      context.push('/edit-profile'))),
+                        Heading('Mes photos',
+                            action: 'Gérer',
+                            onAction: () => context.push('/my-services')),
+                        SizedBox(
+                            height: 124,
+                            child: ListView(
+                                scrollDirection: Axis.horizontal,
+                                children: [
+                                  for (final p in photos)
+                                    Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 10),
+                                        child: Photo(p,
+                                            label: '',
+                                            width: 110,
+                                            height: 124)),
+                                  Material(
+                                      color: AppColors.navyBackground,
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          onTap: () =>
+                                              context.push('/my-services'),
+                                          child: const SizedBox(
+                                              width: 110,
+                                              height: 124,
+                                              child: Icon(
+                                                  LucideIcons.imagePlus,
+                                                  semanticLabel:
+                                                      'Ajouter une photo',
+                                                  color:
+                                                      AppColors.primary)))),
+                                ])),
+                        _link(LucideIcons.eye, 'Voir ma page publique',
+                            '/service-catalogue/${user.id}'),
                       ],
-                    ],
-                  ),
-                ),
-                trailing ??
-                    const Icon(
-                      LucideIcons.chevronRight,
-                      color: AppColors.textDark,
-                      size: 22,
-                    ),
-              ],
-            ),
-          ),
-        ),
-        const Divider(height: 1, color: AppColors.divider),
-      ],
-    );
+                      const Heading('Mon compte'),
+                      _link(LucideIcons.userPen, 'Modifier mon profil',
+                          '/edit-profile'),
+                      if (!provider)
+                        _link(LucideIcons.heart, 'Mes favoris', '/favorites'),
+                      if (provider) ...[
+                        _link(LucideIcons.wallet, 'Gains', '/earnings'),
+                        _link(LucideIcons.calendarClock, 'Mes horaires',
+                            '/availability'),
+                        _link(
+                            LucideIcons.badgeCheck,
+                            user.isVerified ? 'Profil vérifié' : 'Faire vérifier mon profil',
+                            '/verification'),
+                        _link(LucideIcons.creditCard, 'Ma formule',
+                            '/subscription'),
+                      ],
+                      _link(LucideIcons.receiptText, 'Paiements',
+                          '/payment-methods'),
+                      _link(LucideIcons.bell, 'Notifications',
+                          '/notification-settings'),
+                      _link(LucideIcons.lock, 'Confidentialité et sécurité',
+                          '/privacy'),
+                      _link(LucideIcons.circleQuestionMark, 'Aide', '/help'),
+                      const SizedBox(height: 12),
+                      TextButton(
+                          style: TextButton.styleFrom(
+                              foregroundColor: AppColors.error,
+                              minimumSize: const Size.fromHeight(52)),
+                          onPressed: () async {
+                            await context.read<AuthProvider>().logout();
+                            if (!context.mounted) return;
+                            context.read<FavoritesProvider>().reset();
+                            context.go('/login');
+                          },
+                          child: const Text('Se déconnecter',
+                              style: TextStyle(fontSize: 16))),
+                    ]))));
   }
+
+  Widget _link(IconData icon, String label, String path) => InkWell(
+      onTap: () => context.push(path),
+      child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.divider))),
+          child: Row(children: [
+            Icon(icon, size: 21, color: AppColors.primary),
+            const SizedBox(width: 14),
+            Expanded(
+                child: Text(label,
+                    style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textDark))),
+            const Icon(LucideIcons.chevronRight,
+                size: 18, color: AppColors.textLight),
+          ])));
 }

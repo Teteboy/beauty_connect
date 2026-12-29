@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 
 class CustomTextField extends StatelessWidget {
@@ -17,6 +18,8 @@ class CustomTextField extends StatelessWidget {
   final VoidCallback? onTap;
   final void Function(String)? onChanged;
   final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
 
   const CustomTextField({
     super.key,
@@ -35,6 +38,8 @@ class CustomTextField extends StatelessWidget {
     this.onTap,
     this.onChanged,
     this.textInputAction,
+    this.autofillHints,
+    this.inputFormatters,
   });
 
   @override
@@ -45,7 +50,7 @@ class CustomTextField extends StatelessWidget {
         Text(label,
             style: const TextStyle(
                 color: AppColors.primaryDark,
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         TextFormField(
@@ -60,7 +65,9 @@ class CustomTextField extends StatelessWidget {
       onTap: onTap,
       onChanged: onChanged,
       textInputAction: textInputAction,
-      style: const TextStyle(color: AppColors.textDark, fontSize: 15),
+      autofillHints: autofillHints,
+      inputFormatters: inputFormatters,
+      style: const TextStyle(color: AppColors.textDark, fontSize: 16),
       decoration: InputDecoration(
         hintText: hintText,
         prefixIcon: prefixIcon != null
@@ -85,7 +92,7 @@ class CustomTextField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.accent, width: 2),
+          borderSide: const BorderSide(color: AppColors.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),

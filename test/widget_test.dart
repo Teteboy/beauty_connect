@@ -1,3 +1,4 @@
+import 'package:beauty_connect/core/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -36,7 +37,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(MaterialApp), findsWidgets);
-    expect(find.text('Votre beauté, notre connexion'), findsOneWidget);
+    expect(find.byType(AppLogo), findsOneWidget);
 
     // Advance past the splash screen timer
     await tester.pump(const Duration(seconds: 4));

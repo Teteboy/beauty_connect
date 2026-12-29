@@ -6,6 +6,8 @@ import '../../../core/providers/auth_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/widgets/ui.dart';
+import '../widgets/auth_page.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -43,63 +45,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
-    return Scaffold(
-        body: SafeArea(
-            child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Form(
-          key: _formKey,
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              IconButton(
-                  tooltip: 'Retour',
-                  onPressed: () => context.go('/login'),
-                  icon: const Icon(LucideIcons.arrowLeft, color: AppColors.primary)),
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    const Text('BIENVENUE',
-                        style: TextStyle(
-                            color: AppColors.accent,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700)),
-                    Text(
-                        _emailSent
-                            ? 'Consultez vos e-mails'
-                            : 'Mot de passe oublié ?',
-                        style: const TextStyle(
-                            color: AppColors.primaryDark,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700)),
-                  ])),
-            ]),
-            const SizedBox(height: 64),
-            Center(
-                child: Container(
-                    width: 128,
-                    height: 128,
-                    decoration: const BoxDecoration(
-                        color: AppColors.navyBackground,
-                        shape: BoxShape.circle),
-                    child: Icon(
-                        _emailSent
-                            ? LucideIcons.mailCheck
-                            : LucideIcons.key,
-                        color: AppColors.accent,
-                        size: 52))),
-            const SizedBox(height: 56),
-            Text(_emailSent ? 'Un lien vous attend.' : 'Pas d’inquiétude.',
-                style: const TextStyle(
-                    color: AppColors.primaryDark,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            Text(_emailSent
-                ? 'Si un compte est associé à ${_emailController.text.trim()}, vous recevrez un lien pour réinitialiser votre mot de passe.'
-                : 'Indiquez votre adresse e-mail. Nous vous enverrons un lien de réinitialisation.'),
-            const SizedBox(height: 24),
+    return AuthPage(
+        title: _emailSent ? 'Consultez vos e-mails' : 'Mot de passe oublié',
+        message: _emailSent
+            ? 'Si un compte existe pour ${_emailController.text.trim()}, un lien vient d’y être envoyé.'
+            : 'Nous vous envoyons un lien pour en choisir un autre.',
+        back: '/login',
+        form: _formKey,
+        children: [
             if (!_emailSent) ...[
               CustomTextField(
                   controller: _emailController,
@@ -118,36 +71,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             CustomButton(
                 text: _emailSent
                     ? 'Renvoyer le lien'
-                    : 'Envoyer le lien de réinitialisation',
+                    : 'Envoyer le lien',
                 isLoading: authProvider.isLoading,
                 onPressed: _sendEmail),
             if (_emailSent) ...[
               const SizedBox(height: 16),
-              Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                      color: AppColors.navyBackground,
-                      borderRadius: BorderRadius.circular(12)),
-                  child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(LucideIcons.circleCheck,
-                            color: AppColors.primary, size: 20),
-                        SizedBox(width: 12),
-                        Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                              Text('E-mail envoyé',
-                                  style: TextStyle(
-                                      color: AppColors.primaryDark,
-                                      fontWeight: FontWeight.w700)),
-                              SizedBox(height: 4),
-                              Text(
-                                  'Vous n’avez rien reçu ? Vérifiez vos courriers indésirables ou réessayez avec une autre adresse.',
-                                  style: TextStyle(fontSize: 12)),
-                            ])),
-                      ])),
+              const Block(
+                  child: Text(
+                      'Rien reçu ? Regardez dans les courriers indésirables.',
+                      style: TextStyle(fontSize: 15, height: 1.4))),
               TextButton(
                   onPressed: () => context.go('/reset-password'),
                   child: const Text('J’ai reçu un code')),
@@ -155,12 +87,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   onPressed: () => setState(() => _emailSent = false),
                   child: const Text('Utiliser une autre adresse')),
             ],
-            const SizedBox(height: 24),
-            TextButton(
-                onPressed: () => context.go('/login'),
-                child: const Text('Retour à la connexion')),
-          ])),
-    )));
+        ]);
   }
 }
 
@@ -214,55 +141,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Widget build(BuildContext context) {
     final loading = context.watch<AuthProvider>().isLoading;
     final validToken = widget.token.trim().isNotEmpty;
-    return Scaffold(
-        body: SafeArea(
-            child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Form(
-          key: _formKey,
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              IconButton(
-                  tooltip: 'Retour',
-                  onPressed: () => context.go('/login'),
-                  icon: const Icon(LucideIcons.arrowLeft, color: AppColors.primary)),
-              const Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text('BIENVENUE',
-                        style: TextStyle(
-                            color: AppColors.accent,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700)),
-                    Text('Nouveau mot de passe',
-                        style: TextStyle(
-                            color: AppColors.primaryDark,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700)),
-                  ])),
-            ]),
-            const SizedBox(height: 64),
-            Center(
-                child: Container(
-                    width: 128,
-                    height: 128,
-                    decoration: const BoxDecoration(
-                        color: AppColors.navyBackground,
-                        shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.shieldCheck,
-                        color: AppColors.accent, size: 52))),
-            const SizedBox(height: 56),
-            const Text('Un nouveau départ.',
-                style: TextStyle(
-                    color: AppColors.primaryDark,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            const Text(
-                'Choisissez un mot de passe unique pour protéger votre compte.'),
-            const SizedBox(height: 24),
+    return AuthPage(
+        title: 'Nouveau mot de passe',
+        message: 'Au moins 8 caractères, avec des lettres et des chiffres.',
+        back: '/login',
+        form: _formKey,
+        children: [
             if (!validToken) ...[
               CustomTextField(
                   controller: _codeController,
@@ -315,19 +199,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                         (value?.isEmpty ?? true)
                     ? 'Les mots de passe ne correspondent pas.'
                     : null),
-            const SizedBox(height: 12),
-            const Text('Au moins 8 caractères, avec lettres et chiffres.',
-                style: TextStyle(color: AppColors.textLight, fontSize: 11)),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             CustomButton(
-                text: 'Réinitialiser',
+                text: 'Enregistrer',
                 isLoading: loading,
                 onPressed: _reset),
-            const SizedBox(height: 24),
-            TextButton(
-                onPressed: () => context.go('/login'),
-                child: const Text('Retour à la connexion')),
-          ])),
-    )));
+        ]);
   }
 }

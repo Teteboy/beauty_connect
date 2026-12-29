@@ -183,18 +183,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'MON ESPACE · ${user.role == 'technician' ? 'PRESTATAIRE' : 'CLIENT'}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(
-                                      color: AppColors.accent,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 1.2,
-                                    ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
                                 'Modifier le profil',
                                 style: Theme.of(context)
                                     .textTheme
@@ -276,7 +264,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               controller: _specialtyController,
                               label: 'Spécialités',
                               hintText: 'Ex. Coiffeuse, Prothésiste ongulaire',
-                              prefixIcon: const Icon(LucideIcons.flower,
+                              prefixIcon: const Icon(LucideIcons.scissors,
                                   color: AppColors.textMedium),
                             ),
                             const SizedBox(height: 16),
@@ -382,7 +370,7 @@ class _ProfilePhoto extends StatelessWidget {
     return Row(children: [
       Stack(children: [
         CircleAvatar(
-          radius: 34,
+          radius: 40,
           backgroundColor: AppColors.navyBackground,
           backgroundImage: profileProvider.selectedImage != null
               ? FileImage(profileProvider.selectedImage!)
@@ -403,7 +391,7 @@ class _ProfilePhoto extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Modifier la photo',
+            Text(hasNetworkImage ? 'Changer ma photo' : 'Ajouter ma photo',
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: AppColors.accent,
                       fontWeight: FontWeight.w700,
@@ -419,7 +407,7 @@ class _ProfilePhoto extends StatelessWidget {
       IconButton(
         onPressed: onTap,
         icon: const Icon(LucideIcons.camera,
-            color: AppColors.accent, size: 26),
+            color: AppColors.primary, size: 26),
       ),
     ]);
   }

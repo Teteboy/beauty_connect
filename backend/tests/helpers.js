@@ -34,3 +34,7 @@ exports.addService = async (provider, fields = {}) => {
 
 /** A time `days` from now at `hhmm`, in the form the mobile app sends (no offset). */
 exports.at = (hhmm, days = 7) => `${new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)}T${hhmm}:00.000`;
+
+/** Sends an identity picture and returns the name the server gave it. */
+exports.sendDocument = async (who) => (await request(app).post('/api/verification/documents').set(exports.auth(who))
+  .send({ imageBase64: Buffer.from('a picture').toString('base64'), mimeType: 'image/jpeg' })).body.document;
