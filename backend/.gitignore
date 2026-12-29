@@ -1,0 +1,4 @@
+# Local settings: copy .env.example to .env and never commit it
+.env
+.env.*
+!.env.example
