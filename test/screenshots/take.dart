@@ -92,10 +92,18 @@ final _services = [
 
 /// The server of the tests, with a fuller catalogue.
 class _Server extends fake.Server {
+  /// That many days ahead, at ten in the morning.
+  static Duration _at10(Duration at) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day + at.inDays, 10)
+            .difference(now) +
+        const Duration(seconds: 30);
+  }
+
   Map<String, dynamic> _visit(String id, int service, Duration at,
           {String status = 'confirmed', String fee = 'held'}) =>
       {
-        ...fake.booking(status: status, fee: fee, at: at),
+        ...fake.booking(status: status, fee: fee, at: _at10(at)),
         'id': id,
         'price': _services[service]['price'],
         'service': _services[service],
@@ -122,6 +130,8 @@ class _Server extends fake.Server {
       '/services/7' => _services.first,
       '/bookings' || '/bookings/technician/1' when r.method == 'GET' => visits,
       '/bookings/b1' => visits.first,
+      '/bookings/b4' =>
+        _visit('b4', 0, const Duration(hours: 26), status: 'pending', fee: 'unpaid'),
       '/auth/users/1' => _people[1],
       '/verification/status' => {
           'verification': {'status': 'none'}
@@ -250,7 +260,10 @@ void _tour(String who, List<(String, String)> pages) {
             await Future<void>.delayed(const Duration(milliseconds: 150));
           });
         }
-        await tester.pump();
+        // let the photos finish fading in
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         final problem = tester.takeException();
         if (problem != null) problems.add('$name: $problem');
         await tester.runAsync(() async {
@@ -286,11 +299,11 @@ void main() {
   ]);
   _tour('client', [
     ('/home', '01-accueil'),
-    ('/home', '01-accueil-bas'),
+    ('/home', '01b-accueil-bas'),
     ('/services', '02-recherche'),
     ('/service/7', '03-prestation'),
-    ('/book/7', '04-reserver'),
-    ('/deposit/b1', '05-paiement'),
+    ('/create-booking/7', '04-reserver'),
+    ('/deposit/b4', '05-paiement'),
     ('/bookings', '06-rendez-vous'),
     ('/booking-detail/b1', '07-detail'),
     ('/messages', '08-messages'),

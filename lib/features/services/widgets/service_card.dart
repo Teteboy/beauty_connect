@@ -66,7 +66,7 @@ class ServiceCard extends StatelessWidget {
                           if (person?.location?.isNotEmpty == true)
                             person!.location
                         ].whereType<String>().join(', '),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             fontSize: 14, color: AppColors.textMedium)),

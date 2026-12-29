@@ -589,7 +589,7 @@ void main() {
   screen('profil du prestataire', () => const ProfileScreen(),
       given: (s) => s.role = 'technician',
       then: (tester, _) async {
-        expect(find.textContaining('4,6 sur 5'), findsOneWidget);
+        expect(find.textContaining('4,6 sur 5'), findsOneWidget);
         expect(find.text('Ajouter ma photo'), findsOneWidget);
       });
   screen('favoris', () => const FavoritesScreen(), then: (tester, _) async {

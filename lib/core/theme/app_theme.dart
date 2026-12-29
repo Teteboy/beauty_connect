@@ -13,6 +13,9 @@ class AppTheme {
         onPrimary: Colors.white,
         secondary: AppColors.accent,
         onSecondary: Colors.white,
+        // appeler, écrire : des gestes courants, l'orange reste aux décisions
+        secondaryContainer: AppColors.navyBackground,
+        onSecondaryContainer: AppColors.primary,
         surface: AppColors.surface,
         onSurface: AppColors.textDark,
         error: AppColors.error,
