@@ -113,6 +113,28 @@ class BookingProvider with ChangeNotifier {
     }
   }
 
+  /// Horaires encore libres chez le prestataire ce jour-là. Lève une exception
+  /// si le serveur ne répond pas : ne jamais proposer d'horaires inventés.
+  Future<List<DateTime>> fetchFreeSlots({
+    required int technicianId,
+    required int serviceId,
+    required DateTime day,
+  }) async {
+    final date = '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+        '${day.day.toString().padLeft(2, '0')}';
+    final response = await ApiService.get(
+        '/availability/$technicianId/slots?serviceId=$serviceId&date=$date');
+    return (response['slots'] as List? ?? []).map((slot) {
+      final parts = slot.toString().split(':');
+      return DateTime(day.year, day.month, day.day, int.parse(parts[0]),
+          int.parse(parts[1]));
+    }).toList();
+  }
+
+  /// Message du serveur (« Cet horaire est déjà réservé… ») sans son préfixe.
+  static String _message(Object e) =>
+      e.toString().replaceFirst('Exception: ', '');
+
   Future<bool> createBooking({
     required int serviceId,
     required DateTime dateTime,
@@ -142,7 +164,7 @@ class BookingProvider with ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _error = 'Failed to create booking: $e';
+      _error = _message(e);
       return false;
     } finally {
       _isLoading = false;
@@ -199,7 +221,7 @@ class BookingProvider with ChangeNotifier {
       notifyListeners();
       return false;
     } catch (e) {
-      _error = 'Failed to update booking status: $e';
+      _error = _message(e);
       _isLoading = false;
       notifyListeners();
       return false;
@@ -236,7 +258,7 @@ class BookingProvider with ChangeNotifier {
       notifyListeners();
       return false;
     } catch (e) {
-      _error = 'Failed to reschedule booking: $e';
+      _error = _message(e);
       _isLoading = false;
       notifyListeners();
       return false;

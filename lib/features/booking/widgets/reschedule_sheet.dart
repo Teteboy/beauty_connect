@@ -29,8 +29,37 @@ class RescheduleSheet extends StatefulWidget {
 
 class _RescheduleSheetState extends State<RescheduleSheet> {
   DateTime? _selectedDate;
-  TimeOfDay? _selectedTime;
+  DateTime? _selectedTime;
+  List<DateTime> _slots = [];
+  bool _isLoadingSlots = false;
+  bool _slotsFailed = false;
   bool _isSaving = false;
+
+  Future<void> _selectDay(DateTime day) async {
+    setState(() {
+      _selectedDate = day;
+      _selectedTime = null;
+      _slots = [];
+      _isLoadingSlots = true;
+      _slotsFailed = false;
+    });
+    List<DateTime> slots = [];
+    var failed = false;
+    try {
+      slots = await context.read<BookingProvider>().fetchFreeSlots(
+          technicianId: widget.booking.technicianId,
+          serviceId: widget.booking.serviceId,
+          day: day);
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted || !isSameDay(day, _selectedDate)) return;
+    setState(() {
+      _slots = slots;
+      _isLoadingSlots = false;
+      _slotsFailed = failed;
+    });
+  }
 
   Future<void> _confirm() async {
     if (_selectedDate == null || _selectedTime == null) {
@@ -39,23 +68,23 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
           backgroundColor: AppColors.error));
       return;
     }
-    final dateTime = DateTime(_selectedDate!.year, _selectedDate!.month,
-        _selectedDate!.day, _selectedTime!.hour, _selectedTime!.minute);
+    final dateTime = _selectedTime!;
     if (!dateTime.isAfter(DateTime.now())) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Veuillez choisir un horaire à venir.')));
       return;
     }
     setState(() => _isSaving = true);
-    final success = await context
-        .read<BookingProvider>()
-        .rescheduleBooking(widget.booking.id, dateTime);
+    final provider = context.read<BookingProvider>();
+    final success =
+        await provider.rescheduleBooking(widget.booking.id, dateTime);
     if (!mounted) return;
+    final error = provider.error;
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(success
             ? 'Réservation reprogrammée.'
-            : 'Impossible de reprogrammer. Réessayez.'),
+            : error ?? 'Impossible de reprogrammer. Réessayez.'),
         backgroundColor: success ? AppColors.success : AppColors.error));
   }
 
@@ -110,8 +139,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                         todayDecoration: BoxDecoration(
                             color: AppColors.orangePale, shape: BoxShape.circle),
                         todayTextStyle: TextStyle(color: AppColors.accent)),
-                    onDaySelected: (day, _) =>
-                        setState(() => _selectedDate = day))),
+                    onDaySelected: (day, _) => _selectDay(day))),
             const SizedBox(height: 20),
             Text('Choisir un horaire',
                 style: Theme.of(context)
@@ -119,18 +147,29 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                     .titleLarge
                     ?.copyWith(color: AppColors.primary)),
             const SizedBox(height: 12),
-            SizedBox(
+            if (_selectedDate == null)
+              const Text('Choisissez d’abord une date.')
+            else if (_isLoadingSlots)
+              const Center(child: CircularProgressIndicator())
+            else if (_slotsFailed)
+              TextButton(
+                  onPressed: () => _selectDay(_selectedDate!),
+                  child: const Text('Horaires indisponibles. Réessayer'))
+            else if (_slots.isEmpty)
+              const Text('Aucun horaire disponible pour cette date.')
+            else
+              SizedBox(
                 height: 44,
                 child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: 10,
+                    itemCount: _slots.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
-                      final time = TimeOfDay(hour: 9 + index, minute: 0);
+                      final time = _slots[index];
                       final selected = _selectedTime == time;
                       return ChoiceChip(
                           label: Text(
-                              '${time.hour.toString().padLeft(2, '0')}:00'),
+                              '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}'),
                           selected: selected,
                           showCheckmark: false,
                           selectedColor: AppColors.primary,

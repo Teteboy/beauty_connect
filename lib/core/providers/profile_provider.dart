@@ -138,10 +138,14 @@ class ProfileProvider with ChangeNotifier {
   }) async {
     _setLoading(true);
     try {
-      await ApiService.put('/auth/change-password', {
+      final response = await ApiService.put('/auth/change-password', {
         'currentPassword': currentPassword,
         'newPassword': newPassword,
       });
+      // Le changement déconnecte les autres appareils : garder la nouvelle session.
+      if (response['token'] != null) {
+        await ApiService.setToken(response['token']);
+      }
 
       _error = null;
       notifyListeners();
