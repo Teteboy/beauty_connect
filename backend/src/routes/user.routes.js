@@ -1,14 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const { User } = require('../models');
+const { PUBLIC_USER, ownUser } = require('../utils/public-user');
 const auth = require('../middleware/auth.middleware');
 
 // Get user by ID
 router.get('/:id', auth, async (req, res) => {
   try {
-    const user = await User.findByPk(req.params.id, {
-      attributes: { exclude: ['password', 'resetToken', 'resetTokenExpiry'] }
-    });
+    const user = await User.findByPk(req.params.id, { attributes: PUBLIC_USER });
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -40,11 +39,7 @@ router.put('/profile', auth, async (req, res) => {
       specialty: specialty || user.specialty,
     });
 
-    const updatedUser = await User.findByPk(req.user.id, {
-      attributes: { exclude: ['password', 'resetToken', 'resetTokenExpiry'] }
-    });
-
-    res.json({ user: updatedUser });
+    res.json({ user: ownUser(user) });
   } catch (error) {
     console.error('Update profile error:', error);
     res.status(500).json({ message: 'Server error' });

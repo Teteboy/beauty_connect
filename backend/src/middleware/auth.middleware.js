@@ -18,11 +18,18 @@ module.exports = async (req, res, next) => {
     // Find user
     const user = await User.findByPk(decoded.id);
     
-    if (!user) {
+    if (!user || user.isDeleted) {
       return res.status(401).json({ message: 'User not found' });
     }
     
-    // Add user to request
+    if (user.isSuspended) {
+      return res.status(403).json({ message: 'Compte suspendu' });
+    }
+    if ((decoded.v || 0) !== user.tokenVersion) {
+      return res.status(401).json({ message: 'Session ended: sign in again' });
+    }
+    
+    req.account = user; // the full record, for the user's own profile
     req.user = {
       id: user.id,
       email: user.email,
@@ -31,17 +38,15 @@ module.exports = async (req, res, next) => {
     
     next();
   } catch (error) {
-    console.error('Auth middleware error:', error);
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({ message: 'Token expired' });
+    }
     
     if (error.name === 'JsonWebTokenError') {
       return res.status(401).json({ message: 'Invalid token' });
     }
     
-    if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({ message: 'Token expired' });
-    }
-    
+    console.error('Auth middleware error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };
-

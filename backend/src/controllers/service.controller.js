@@ -1,5 +1,8 @@
-const { Service, User, ServiceImage, Review, sequelize } = require('../models');
+const { Service, Booking, User, ServiceImage, Review, sequelize } = require('../models');
 const { Op } = require('sequelize');
+
+const validPrice = (v) => v !== null && v !== '' && Number(v) >= 0 && Number(v) < 1e8;
+const validDuration = (v) => Number.isInteger(Number(v)) && Number(v) >= 5 && Number(v) <= 720;
 
 // Attache la note moyenne et le nombre d'avis à chaque technicien
 // des services retournés.
@@ -42,7 +45,7 @@ exports.getAllServices = async (req, res) => {
     const { category, technicianId, search } = req.query;
     
     // Build query conditions
-    const whereConditions = {};
+    const whereConditions = { isAvailable: true, moderation: 'published' };
     
     if (category) {
       whereConditions.category = category;
@@ -66,7 +69,8 @@ exports.getAllServices = async (req, res) => {
         {
           model: User,
           as: 'technician',
-          attributes: ['id', 'firstName', 'lastName', 'email', 'phone', 'location', 'profileImage']
+          where: { isSuspended: false },
+          attributes: ['id', 'firstName', 'lastName', 'location', 'profileImage']
         }
       ],
       order: [['createdAt', 'DESC']]
@@ -91,7 +95,7 @@ exports.getServiceById = async (req, res) => {
         {
           model: User,
           as: 'technician',
-          attributes: ['id', 'firstName', 'lastName', 'email', 'phone', 'location', 'profileImage']
+          attributes: ['id', 'firstName', 'lastName', 'location', 'profileImage']
         }
       ]
     });
@@ -112,12 +116,13 @@ exports.getServicesByTechnician = async (req, res) => {
     const { technicianId } = req.params;
     
     const services = await Service.findAll({
-      where: { technicianId },
+      where: { technicianId, isAvailable: true, moderation: 'published' },
       include: [
         {
           model: User,
           as: 'technician',
-          attributes: ['id', 'firstName', 'lastName', 'email', 'phone', 'location', 'bio', 'specialty', 'profileImage', 'isVerified']
+          where: { isSuspended: false },
+          attributes: ['id', 'firstName', 'lastName', 'location', 'bio', 'specialty', 'profileImage', 'isVerified']
         }
       ],
       order: [['createdAt', 'DESC']]
@@ -140,16 +145,16 @@ exports.createService = async (req, res) => {
     
     const { name, description, price, durationMinutes, category, imageUrl, isAvailable } = req.body;
     
-    // Log the request body for debugging
-    console.log('Create service request body:', req.body);
-    
     // Additional validation
     if (!name || !description || price === undefined || durationMinutes === undefined || !category) {
       return res.status(400).json({ 
         message: 'Missing required fields',
-        requiredFields: ['name', 'description', 'price', 'durationMinutes', 'category'],
-        received: req.body
+        requiredFields: ['name', 'description', 'price', 'durationMinutes', 'category']
       });
+    }
+    
+    if (!validPrice(price) || !validDuration(durationMinutes)) {
+      return res.status(400).json({ message: 'Price must be positive and the duration between 5 and 720 minutes' });
     }
     
     // Create service
@@ -190,6 +195,10 @@ exports.updateService = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to update this service' });
     }
     
+    if ((price !== undefined && !validPrice(price)) || (durationMinutes !== undefined && !validDuration(durationMinutes))) {
+      return res.status(400).json({ message: 'Price must be positive and the duration between 5 and 720 minutes' });
+    }
+    
     // Update service fields
     if (name) service.name = name;
     if (description !== undefined) service.description = description;
@@ -223,7 +232,14 @@ exports.deleteService = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to delete this service' });
     }
     
+    // A service with bookings is part of their history: it leaves the catalogue instead
+    if (await Booking.count({ where: { serviceId: service.id } })) {
+      await service.update({ isAvailable: false });
+      return res.status(200).json({ message: 'Service removed from the catalogue', archived: true });
+    }
+    
     // Delete service
+    await ServiceImage.destroy({ where: { serviceId: service.id } });
     await service.destroy();
     
     res.status(200).json({ message: 'Service deleted successfully' });
@@ -331,7 +347,3 @@ exports.deleteServiceImage = async (req, res) => {
     res.status(500).json({ message: 'Server error while deleting service image' });
   }
 };
-
-
-
-

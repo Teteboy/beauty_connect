@@ -1,6 +1,15 @@
 const { validationResult } = require('express-validator');
-const { Booking, User, Service, Notification } = require('../models');
+const { Booking, User, Service } = require('../models');
 const { Op } = require('sequelize');
+const { assertTransition, withFreeSlot, BookingError } = require('../services/booking.rules');
+const { createNotification } = require('../utils/notification-helper');
+const { parseWallClock } = require('../utils/wall-clock');
+
+const fail = (res, error, message) => {
+  if (error instanceof BookingError) return res.status(error.status).json({ message: error.message });
+  console.error(`${message}:`, error);
+  return res.status(500).json({ message });
+};
 
 exports.getBookings = async (req, res) => {
   try {
@@ -18,11 +27,8 @@ exports.getBookings = async (req, res) => {
     
     // Filter by date if provided
     if (date) {
-      const startDate = new Date(date);
-      startDate.setHours(0, 0, 0, 0);
-      
-      const endDate = new Date(date);
-      endDate.setHours(23, 59, 59, 999);
+      const startDate = parseWallClock(String(date).slice(0, 10));
+      const endDate = new Date(startDate.getTime() + 24 * 3600 * 1000 - 1);
       
       whereConditions.dateTime = {
         [Op.between]: [startDate, endDate]
@@ -138,15 +144,17 @@ exports.createBooking = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
     
-    const { serviceId, dateTime, notes } = req.body;
+    const { serviceId, notes } = req.body;
+    const dateTime = parseWallClock(req.body.dateTime);
     const customerId = req.user.id;
     
-    console.log('Creating booking with data:', { serviceId, dateTime, notes, customerId });
-    
     // Check if service exists
-    const service = await Service.findByPk(serviceId);
-    if (!service) {
+    const service = await Service.findByPk(serviceId, { include: [{ model: User, as: 'technician' }] });
+    if (!service || !service.isAvailable || service.moderation !== 'published' || service.technician?.isSuspended) {
       return res.status(404).json({ message: 'Service not found' });
+    }
+    if (service.technicianId === customerId) {
+      return res.status(400).json({ message: 'You cannot book your own service' });
     }
     
     // Get technician ID from service
@@ -155,7 +163,7 @@ exports.createBooking = async (req, res) => {
     const autoApprove = process.env.AUTO_APPROVE_BOOKINGS !== 'false';
 
     // Create booking
-    const booking = await Booking.create({
+    const booking = await withFreeSlot({ service, dateTime }, (transaction) => Booking.create({
       customerId,
       technicianId,
       serviceId,
@@ -163,18 +171,16 @@ exports.createBooking = async (req, res) => {
       notes,
       price: service.price,
       status: autoApprove ? 'confirmed' : 'pending'
-    });
+    }, { transaction }));
 
     // Create notification for technician
-    await Notification.create({
-      userId: technicianId,
-      title: autoApprove ? 'New Booking Confirmed' : 'New Booking',
-      message: autoApprove
-        ? `A booking for ${service.name} was automatically confirmed`
-        : `You have a new booking request for ${service.name}`,
-      type: 'booking',
-      relatedId: booking.id
-    });
+    await createNotification(
+      technicianId,
+      autoApprove ? 'Nouvelle réservation confirmée' : 'Nouvelle demande de réservation',
+      autoApprove ? `Une réservation pour « ${service.name} » a été confirmée automatiquement.` : `Vous avez une nouvelle demande pour « ${service.name} ».`,
+      'booking',
+      booking.id
+    );
     
     // Get booking with related data
     const newBooking = await Booking.findByPk(booking.id, {
@@ -204,8 +210,7 @@ exports.createBooking = async (req, res) => {
       booking: plainBooking
     });
   } catch (error) {
-    console.error('Create booking error:', error);
-    res.status(500).json({ message: 'Server error while creating booking' });
+    fail(res, error, 'Server error while creating booking');
   }
 };
 
@@ -229,40 +234,29 @@ exports.updateBookingStatus = async (req, res) => {
       return res.status(404).json({ message: 'Booking not found' });
     }
     
-    // Check if user is authorized to update this booking
-    if (userRole === 'customer') {
-      // Customers can only cancel their own bookings
-      if (booking.customerId !== userId) {
-        return res.status(403).json({ message: 'Not authorized to update this booking' });
-      }
-      
-      if (status !== 'cancelled') {
-        return res.status(403).json({ message: 'Customers can only cancel bookings' });
-      }
-    } else if (userRole === 'technician') {
-      // Technicians can update status of their own bookings
-      if (booking.technicianId !== userId) {
-        return res.status(403).json({ message: 'Not authorized to update this booking' });
-      }
-      
-      // Technicians cannot cancel confirmed bookings
-      if (booking.status === 'confirmed' && status === 'cancelled') {
-        return res.status(403).json({ message: 'Cannot cancel confirmed bookings' });
-      }
+    const side = booking.customerId === userId ? 'customer' : booking.technicianId === userId ? 'technician' : null;
+    if (!side && userRole !== 'admin') {
+      return res.status(403).json({ message: 'Not authorized to update this booking' });
     }
-    // Admins can update any booking
+    assertTransition(booking, status, { role: userRole, side });
     
-    // Update booking status
-    booking.status = status;
-    await booking.save();
+    // Only if nobody changed it in the meantime
+    const [changed] = await Booking.update({ status }, { where: { id: booking.id, status: booking.status } });
+    if (!changed) throw new BookingError(409, 'This booking was just changed: reload it');
+    await booking.reload();
+    
+    // Tell the other person
+    const label = { confirmed: 'confirmée', completed: 'terminée', cancelled: 'annulée' }[status];
+    for (const other of [booking.customerId, booking.technicianId].filter((x) => x !== userId)) {
+      await createNotification(other, `Réservation ${label}`, `Votre réservation a été ${label}.`, 'booking', booking.id);
+    }
     
     res.status(200).json({
       message: 'Booking status updated successfully',
       booking
     });
   } catch (error) {
-    console.error('Update booking status error:', error);
-    res.status(500).json({ message: 'Server error while updating booking status' });
+    fail(res, error, 'Server error while updating booking status');
   }
 };
 
@@ -299,18 +293,23 @@ exports.updateBooking = async (req, res) => {
     }
     
     // Update booking fields
-    if (dateTime) booking.dateTime = dateTime;
     if (notes !== undefined) booking.notes = notes;
-    
-    await booking.save();
+    if (dateTime) {
+      const service = await Service.findByPk(booking.serviceId);
+      booking.dateTime = parseWallClock(dateTime);
+      await withFreeSlot({ service, dateTime: booking.dateTime, exceptId: booking.id }, (transaction) => booking.save({ transaction }));
+      const other = booking.customerId === userId ? booking.technicianId : booking.customerId;
+      await createNotification(other, 'Réservation déplacée', 'La date de votre réservation a changé.', 'booking', booking.id);
+    } else {
+      await booking.save();
+    }
     
     res.status(200).json({
       message: 'Booking updated successfully',
       booking
     });
   } catch (error) {
-    console.error('Update booking error:', error);
-    res.status(500).json({ message: 'Server error while updating booking' });
+    fail(res, error, 'Server error while updating booking');
   }
 };
 
@@ -420,12 +419,3 @@ exports.getTechnicianBookings = async (req, res) => {
     res.status(500).json({ message: 'Server error while fetching technician bookings' });
   }
 };
-
-
-
-
-
-
-
-
-

@@ -2,6 +2,8 @@
 
 This is the backend API for the BeautyConnect application, a platform that connects beauty professionals with customers.
 
+See [DEPLOY.md](DEPLOY.md) for settings, database migrations and deployment.
+
 ## Technologies Used
 
 - Node.js
@@ -14,7 +16,7 @@ This is the backend API for the BeautyConnect application, a platform that conne
 
 ### Prerequisites
 
-- Node.js (v14 or higher)
+- Node.js 22 or higher
 - PostgreSQL (v12 or higher)
 
 ### Installation

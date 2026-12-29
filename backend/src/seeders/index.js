@@ -1,6 +1,13 @@
 'use strict';
 
 const { sequelize } = require('../models');
+
+// This empties the database
+if (process.env.NODE_ENV === 'production') {
+  console.error('Refused: this command deletes all data');
+  process.exit(1);
+}
+
 const userSeeder = require('./01-user-seeder');
 const serviceSeeder = require('./02-service-seeder');
 const bookingSeeder = require('./03-booking-seeder');

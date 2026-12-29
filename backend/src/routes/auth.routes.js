@@ -3,6 +3,7 @@ const router = express.Router();
 const { check } = require('express-validator');
 const authController = require('../controllers/auth.controller');
 const authMiddleware = require('../middleware/auth.middleware');
+const { loginLimiter, resetLimiter } = require('../middleware/rate-limit.middleware');
 const validationMiddleware = require('../middleware/validation.middleware');
 
 // Register user
@@ -22,6 +23,7 @@ router.post(
 // Login user
 router.post(
   '/login',
+  loginLimiter,
   [
     check('email', 'Please include a valid email').isEmail(),
     check('password', 'Password is required').exists(),
@@ -36,9 +38,26 @@ router.get('/me', authMiddleware, authController.getProfile);
 // Update user profile
 router.put('/profile', authMiddleware, authController.updateProfile);
 
+// Change password
+router.put(
+  '/change-password',
+  [
+    authMiddleware,
+    check('currentPassword', 'Current password is required').not().isEmpty(),
+    check('newPassword', 'Password must be at least 6 characters').isLength({ min: 6 }),
+    validationMiddleware
+  ],
+  authController.changePassword
+);
+
+// Profile figures and account deletion
+router.get('/profile/stats', authMiddleware, authController.getProfileStats);
+router.delete('/account', authMiddleware, authController.deleteAccount);
+
 // Forgot password
 router.post(
   '/forgot-password',
+  resetLimiter,
   [
     check('email', 'Please include a valid email').isEmail(),
     validationMiddleware
@@ -67,9 +86,3 @@ router.get('/users/:id', authController.getUserById);
 router.get('/users', authMiddleware, authController.getUsersByRole);
 
 module.exports = router;
-
-
-
-
-
-

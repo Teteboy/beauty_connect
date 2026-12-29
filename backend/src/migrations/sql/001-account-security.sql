@@ -1,0 +1,2 @@
+ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "isDeleted" boolean NOT NULL DEFAULT false;
+ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "tokenVersion" integer NOT NULL DEFAULT 0;

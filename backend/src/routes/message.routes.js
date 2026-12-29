@@ -5,16 +5,12 @@ const messageController = require('../controllers/message.controller');
 const authMiddleware = require('../middleware/auth.middleware');
 const validationMiddleware = require('../middleware/validation.middleware');
 
-// Test route to check if message routes are working (no auth required)
-router.get('/test', (req, res) => {
-  res.status(200).json({ message: 'Message routes are working' });
-});
-
 // Get all conversations for current user
 router.get('/conversations', authMiddleware, messageController.getConversations);
 
 // Get messages between current user and another user
 router.get('/conversations/:userId', authMiddleware, messageController.getMessagesByUser);
+router.get('/conversation/:userId', authMiddleware, messageController.getMessagesByUser); // the name the mobile app uses
 
 // Send a message
 router.post(
@@ -28,8 +24,7 @@ router.post(
   messageController.sendMessage
 );
 
-// Mark messages as read
-router.put('/:userId/read', authMiddleware, messageController.markAsRead);
+// Mark as read: one message (its id) or everything from one person (the user's id)
+router.put('/:id/read', authMiddleware, messageController.markAsRead);
 
 module.exports = router;
-

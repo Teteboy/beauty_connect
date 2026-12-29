@@ -1,24 +1,19 @@
 const { User, DeviceToken } = require('../models');
-const admin = require('firebase-admin');
+const { initializeApp, cert } = require('firebase-admin/app');
+const { getMessaging } = require('firebase-admin/messaging');
+const fs = require('fs');
 const path = require('path');
 
-// Initialize Firebase Admin SDK
-try {
-  const serviceAccount = require(path.join(__dirname, '../../config/firebase-service-account.json'));
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount)
-  });
-  console.log('Firebase Admin SDK initialized successfully');
-} catch (error) {
-  console.error('Error initializing Firebase Admin SDK:', error);
-  // Create a mock implementation for development if Firebase isn't configured
-  if (!admin.apps.length) {
-    console.log('Using mock Firebase implementation for development');
-    admin.initializeApp({
-      credential: { getAccessToken: () => Promise.resolve({ access_token: 'mock-token', expires_in: 3600 }) }
-    });
-  }
+// Without the service account file, notifications stay in the app and no push is sent.
+const KEY_FILE = process.env.FIREBASE_SERVICE_ACCOUNT || path.join(__dirname, '../../config/firebase-service-account.json');
+let messaging = null;
+if (fs.existsSync(KEY_FILE)) {
+  initializeApp({ credential: cert(JSON.parse(fs.readFileSync(KEY_FILE, 'utf8'))) });
+  messaging = getMessaging();
+} else if (process.env.NODE_ENV !== 'test') {
+  console.warn('Push notifications are off: no Firebase service account file');
 }
+const GONE = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'];
 
 /**
  * Send push notification to a user
@@ -30,6 +25,7 @@ try {
  * @returns {Promise<void>}
  */
 exports.sendPushNotification = async (userId, title, message, type, relatedId = null) => {
+  if (!messaging) return;
   try {
     // Get user's device tokens
     const deviceTokens = await DeviceToken.findAll({
@@ -37,22 +33,11 @@ exports.sendPushNotification = async (userId, title, message, type, relatedId = 
     });
     
     if (!deviceTokens || deviceTokens.length === 0) {
-      console.log(`No device tokens found for user ${userId}`);
-      return Promise.resolve();
+      return;
     }
     
     // Extract token values
     const tokens = deviceTokens.map(device => device.token);
-    
-    console.log('Sending push notification:');
-    console.log({
-      userId,
-      title,
-      message,
-      type,
-      relatedId,
-      tokens
-    });
     
     // Create notification payload
     const payload = {
@@ -69,7 +54,7 @@ exports.sendPushNotification = async (userId, title, message, type, relatedId = 
     
     try {
       // Send to all user devices
-      const response = await admin.messaging().sendMulticast({
+      const response = await messaging.sendEachForMulticast({
         tokens,
         ...payload,
       });
@@ -80,13 +65,10 @@ exports.sendPushNotification = async (userId, title, message, type, relatedId = 
       if (response.failureCount > 0) {
         const failedTokens = [];
         response.responses.forEach((resp, idx) => {
-          if (!resp.success) {
-            failedTokens.push(tokens[idx]);
-            console.log(`Error sending to token ${tokens[idx]}: ${resp.error}`);
-          }
+          if (!resp.success && GONE.includes(resp.error?.code)) failedTokens.push(tokens[idx]);
         });
         
-        // Mark failed tokens as inactive
+        // Only devices that uninstalled the app: a network error must not switch a phone off for good
         if (failedTokens.length > 0) {
           await DeviceToken.update(
             { isActive: false },
@@ -197,5 +179,3 @@ exports.getUserDeviceTokens = async (userId) => {
     throw error;
   }
 };
-
-

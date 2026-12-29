@@ -23,6 +23,13 @@ module.exports = (sequelize, DataTypes) => {
     imageUrl: {  // Changed from 'image' to match frontend
       type: DataTypes.STRING
     },
+    // decided by administrators; only 'published' services can be seen and booked
+    moderation: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: 'published',
+      validate: { isIn: [['published', 'correction', 'suspended']] }
+    },
     isAvailable: {  // Added to match frontend
       type: DataTypes.BOOLEAN,
       defaultValue: true

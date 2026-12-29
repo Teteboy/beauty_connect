@@ -16,7 +16,11 @@ router.get('/mine', auth, async (req, res) => {
 router.post('/', auth, async (req, res) => {
   try {
     const plan = String(req.body.plan || 'basic').toLowerCase();
-    if (!(plan in PLANS)) return res.status(400).json({ message: 'Plan inconnu' });
+    if (!Object.hasOwn(PLANS, plan)) return res.status(400).json({ message: 'Plan inconnu' });
+    // No payment provider is connected yet: a paid plan must never start without a payment
+    if (PLANS[plan] > 0 && process.env.ALLOW_UNPAID_SUBSCRIPTIONS !== 'true') {
+      return res.status(402).json({ message: 'Le paiement des abonnements n’est pas encore disponible' });
+    }
     await Subscription.update({ status: 'cancelled' },
       { where: { userId: req.user.id, status: 'active' } });
     const expiresAt = new Date();

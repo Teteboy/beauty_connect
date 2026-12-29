@@ -14,6 +14,8 @@ router.patch('/:id/read', notificationController.markAsRead);
 
 // Mark all notifications as read
 router.patch('/read-all', notificationController.markAllAsRead);
+router.put('/mark-all-read', notificationController.markAllAsRead); // the names the mobile app uses
+router.put('/:id/read', notificationController.markAsRead);
 
 // Delete a notification
 router.delete('/:id', notificationController.deleteNotification);
@@ -29,7 +31,3 @@ router.post('/register-device', notificationController.registerDevice);
 router.delete('/unregister-device', notificationController.unregisterDevice);
 
 module.exports = router;
-
-
-
-

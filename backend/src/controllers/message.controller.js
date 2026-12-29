@@ -149,6 +149,11 @@ exports.sendMessage = async (req, res) => {
       return res.status(400).json({ message: 'Receiver ID and content are required' });
     }
     
+    const receiver = await User.findByPk(receiverIdInt);
+    if (!receiver || receiver.isDeleted) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
     // Create message without specifying ID (let Sequelize handle it)
     const messageData = {
       senderId,
@@ -158,17 +163,13 @@ exports.sendMessage = async (req, res) => {
       timestamp: new Date()
     };
     
-    console.log('Creating message with data:', messageData);
-    
     const message = await Message.create(messageData);
-    
-    console.log('Message created:', message.toJSON());
     
     // Create notification for recipient
     await notificationHelper.createMessageNotification(
       senderId,
       receiverIdInt,
-      `${req.user.firstName} ${req.user.lastName}`,
+      `${req.account.firstName} ${req.account.lastName}`,
       content,
       message.id.toString()
     );
@@ -184,13 +185,17 @@ exports.sendMessage = async (req, res) => {
 exports.markAsRead = async (req, res) => {
   try {
     const currentUserId = req.user.id;
-    const otherUserId = req.params.userId;
+    const { id } = req.params;
+    if (!/^(\d{1,9}|[0-9a-f-]{36})$/i.test(id)) {
+      return res.status(400).json({ message: 'Invalid id' });
+    }
+    const which = /^\d+$/.test(id) ? { senderId: Number(id) } : { id };
     
     await Message.update(
       { isRead: true },
       {
         where: {
-          senderId: otherUserId,
+          ...which,
           receiverId: currentUserId,
           isRead: false
         }
@@ -203,42 +208,3 @@ exports.markAsRead = async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 };
-
-// Example of get conversation function
-exports.getConversation = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const otherUserId = req.params.userId;
-    
-    const messages = await Message.findAll({
-      where: {
-        [Op.or]: [
-          { senderId: userId, receiverId: otherUserId },  // Changed from recipientId
-          { senderId: otherUserId, receiverId: userId }   // Changed from recipientId
-        ]
-      },
-      order: [['timestamp', 'ASC']],  // Changed from createdAt to timestamp
-      include: [
-        {
-          model: User,
-          as: 'sender',
-          attributes: ['id', 'firstName', 'lastName', 'profileImage']
-        },
-        {
-          model: User,
-          as: 'recipient',  // Make sure this matches the association alias
-          attributes: ['id', 'firstName', 'lastName', 'profileImage']
-        }
-      ]
-    });
-    
-    res.status(200).json(messages);
-  } catch (error) {
-    console.error('Get conversation error:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-};
-
-
-
-
