@@ -388,6 +388,9 @@ void main() {
       given: (s) => s.current = booking(status: 'pending', fee: 'unpaid'),
       then: (tester, server) async {
         final button = find.textContaining('Payer');
+        // le soir, la date est plus longue et le champ passe sous l'écran
+        await tester.scrollUntilVisible(find.byType(TextField), 100,
+            scrollable: find.byType(Scrollable).first);
         await tester.enterText(find.byType(TextField), '233421111');
         await tapOn(tester, button.last);
         await tester.pump();
