@@ -88,8 +88,6 @@ class Booking {
             : null,
       );
     } catch (e) {
-      print('Error parsing Booking JSON: $e');
-      print('JSON data: $json');
       rethrow;
     }
   }

@@ -41,8 +41,6 @@ class Message {
         updatedAt: DateTime.parse(json['updatedAt']),
       );
     } catch (e) {
-      print('Error parsing Message JSON: $e');
-      print('JSON data: $json');
       rethrow;
     }
   }

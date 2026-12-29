@@ -93,9 +93,7 @@ class ProfileProvider with ChangeNotifier {
         }
       }
 
-      print('Sending update data: $updateData');
       final response = await ApiService.put('/auth/profile', updateData);
-      print('Update response: $response');
 
       // Check if response has success field or user field
       if (response['success'] == true || response['user'] != null) {
@@ -114,7 +112,6 @@ class ProfileProvider with ChangeNotifier {
         return false;
       }
     } catch (e) {
-      print('Profile update error: $e');
       _error = 'Failed to update profile: $e';
       notifyListeners();
       return false;

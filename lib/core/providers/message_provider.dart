@@ -21,19 +21,16 @@ class MessageProvider with ChangeNotifier {
 
     try {
       final response = await ApiService.get('/messages/conversations');
-      print('Conversations response: $response');
 
       if (response is List) {
         _conversations = response
             .map((json) => Conversation.fromJson(json as Map<String, dynamic>))
             .toList();
-        print('Parsed ${_conversations.length} conversations');
       } else {
         _error = 'Invalid response format';
         _conversations = [];
       }
     } catch (e) {
-      print('Error fetching conversations: $e');
       _error = 'Failed to fetch conversations: $e';
       _conversations = [];
     } finally {
@@ -49,19 +46,16 @@ class MessageProvider with ChangeNotifier {
 
     try {
       final response = await ApiService.get('/messages/conversations/$userId');
-      print('Messages response: $response');
 
       if (response is List) {
         _messages = response
             .map((json) => Message.fromJson(json as Map<String, dynamic>))
             .toList();
-        print('Parsed ${_messages.length} messages');
       } else {
         _error = 'Invalid response format';
         _messages = [];
       }
     } catch (e) {
-      print('Error fetching messages: $e');
       _error = 'Failed to fetch messages: $e';
       _messages = [];
     } finally {
@@ -90,7 +84,6 @@ class MessageProvider with ChangeNotifier {
       }
       return false;
     } catch (e) {
-      print('Error sending message: $e');
       _error = 'Failed to send message: $e';
       notifyListeners();
       return false;
@@ -123,7 +116,6 @@ class MessageProvider with ChangeNotifier {
 
       return true;
     } catch (e) {
-      print('Error marking message as read: $e');
       return false;
     }
   }

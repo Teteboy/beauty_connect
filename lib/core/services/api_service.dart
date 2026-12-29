@@ -66,12 +66,9 @@ class ApiService {
         headers: _headers,
       );
 
-      print('GET $endpoint - Status: ${response.statusCode}');
-      print('Response body: ${response.body}');
 
       return _handleResponse(response);
     } catch (e) {
-      print('GET $endpoint error: $e');
       throw Exception('Network error: $e');
     }
   }
@@ -85,12 +82,9 @@ class ApiService {
         body: json.encode(data),
       );
 
-      print('POST $endpoint - Status: ${response.statusCode}');
-      print('Response body: ${response.body}');
 
       return _handleResponse(response);
     } catch (e) {
-      print('POST $endpoint error: $e');
       throw Exception('Network error: $e');
     }
   }
@@ -103,12 +97,9 @@ class ApiService {
         body: json.encode(data),
       );
 
-      print('PUT $endpoint - Status: ${response.statusCode}');
-      print('Response body: ${response.body}');
 
       return _handleResponse(response);
     } catch (e) {
-      print('PUT $endpoint error: $e');
       throw Exception('Network error: $e');
     }
   }
@@ -120,12 +111,9 @@ class ApiService {
         headers: _headers,
       );
 
-      print('DELETE $endpoint - Status: ${response.statusCode}');
-      print('Response body: ${response.body}');
 
       return _handleResponse(response);
     } catch (e) {
-      print('DELETE $endpoint error: $e');
       throw Exception('Network error: $e');
     }
   }
@@ -181,9 +169,6 @@ class ApiService {
       final response = await request.send();
       final responseBody = await response.stream.bytesToString();
 
-      print(
-          '${request.method} ${request.url} - Status: ${response.statusCode}');
-      print('Response body: $responseBody');
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return json.decode(responseBody);
@@ -191,7 +176,6 @@ class ApiService {
         throw Exception('HTTP ${response.statusCode}: $responseBody');
       }
     } catch (e) {
-      print('${endpoint} error: $e');
       throw e;
     }
   }
@@ -227,9 +211,6 @@ class ApiService {
       final response = await request.send();
       final responseBody = await response.stream.bytesToString();
 
-      print(
-          '${request.method} ${request.url} - Status: ${response.statusCode}');
-      print('Response body: $responseBody');
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return json.decode(responseBody);
@@ -237,7 +218,6 @@ class ApiService {
         throw Exception('HTTP ${response.statusCode}: $responseBody');
       }
     } catch (e) {
-      print('${endpoint} error: $e');
       throw e;
     }
   }
