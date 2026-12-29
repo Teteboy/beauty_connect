@@ -44,6 +44,7 @@ jobs:
       - name: Analyse
         shell: bash
         run: |
+          set +e
           flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
           status=${PIPESTATUS[0]}
           # failures appear on the pull request itself
@@ -54,6 +55,7 @@ jobs:
       - name: Test
         shell: bash
         run: |
+          set +e
           flutter test --reporter expanded 2>&1 | tee test.txt
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
