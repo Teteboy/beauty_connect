@@ -75,7 +75,10 @@ class FactRow extends StatelessWidget {
                       : const TextStyle(
                           fontSize: 15, color: AppColors.textMedium))),
           const SizedBox(width: 16),
-          Flexible(child: Text(value, textAlign: TextAlign.right, style: style))
+          ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.45),
+              child: Text(value, textAlign: TextAlign.right, style: style))
         ]));
   }
 }

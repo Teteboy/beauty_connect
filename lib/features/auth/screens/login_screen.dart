@@ -54,6 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return AuthPage(
         title: 'Bon retour',
         back: '/role-selection',
+        photo: 'together',
         form: _formKey,
         children: [
             CustomTextField(
@@ -98,10 +99,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   return null;
                 }),
             Align(
-                alignment: Alignment.centerLeft,
+                alignment: Alignment.centerRight,
                 child: TextButton(
                     onPressed: () => context.go('/forgot-password'),
                     child: const Text('Mot de passe oublié ?'))),
+            const SizedBox(height: 8),
             CustomButton(
                 text: 'Se connecter',
                 isLoading: authProvider.isLoading,

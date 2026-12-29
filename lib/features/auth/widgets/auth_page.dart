@@ -8,6 +8,9 @@ class AuthPage extends StatelessWidget {
   final String title;
   final String? message;
   final String back;
+
+  /// Une photo d'ambiance (assets/photos).
+  final String? photo;
   final GlobalKey<FormState> form;
   final List<Widget> children;
   const AuthPage(
@@ -15,6 +18,7 @@ class AuthPage extends StatelessWidget {
       required this.title,
       this.message,
       required this.back,
+      this.photo,
       required this.form,
       required this.children});
 
@@ -40,7 +44,18 @@ class AuthPage extends StatelessWidget {
                                         onPressed: () => context.go(back),
                                         icon: const Icon(LucideIcons.arrowLeft,
                                             color: AppColors.primaryDark)))),
-                            const SizedBox(height: 16),
+                            if (photo != null)
+                              Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(24),
+                                      child: Image.asset(
+                                          'assets/photos/$photo.jpg',
+                                          height: 180,
+                                          fit: BoxFit.cover,
+                                          alignment: const Alignment(0, -0.5),
+                                          excludeFromSemantics: true))),
+                            const SizedBox(height: 20),
                             Semantics(
                                 header: true,
                                 child: Text(title,

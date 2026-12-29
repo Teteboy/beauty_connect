@@ -51,7 +51,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _ => '$done rendez-vous honorés',
       },
       if (provider && rating != null)
-        '${rating.toStringAsFixed(1).replaceAll('.', ',')} sur 5',
+        '${rating.toStringAsFixed(1).replaceAll('.', ',')} sur 5',
     ].join(', ');
   }
 

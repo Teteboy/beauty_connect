@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'core/router/app_router.dart';
@@ -44,7 +45,12 @@ class MyApp extends StatelessWidget {
     return Consumer<AuthProvider>(
       builder: (context, authProvider, _) {
         return MaterialApp.router(
-          title: 'Beauty Connect',
+          title: 'BeautyConnect',
+          debugShowCheckedModeBanner: false,
+          // horloge, calendrier et boutons du système en français
+          locale: const Locale('fr'),
+          supportedLocales: const [Locale('fr')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: AppTheme.lightTheme,
           themeMode: ThemeMode.light,
           routerConfig: AppRouter.router,

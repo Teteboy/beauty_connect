@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppTheme {
   static ThemeData get lightTheme {
     final base = ThemeData(
       useMaterial3: true,
+      // the real weights are declared in pubspec.yaml: headings are not fattened by the phone
+      fontFamily: 'Inter',
       scaffoldBackgroundColor: AppColors.scaffoldBackground,
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
         onPrimary: Colors.white,
         secondary: AppColors.accent,
         onSecondary: Colors.white,
+        // appeler, écrire : des gestes courants, l'orange reste aux décisions
+        secondaryContainer: AppColors.navyBackground,
+        onSecondaryContainer: AppColors.primary,
         surface: AppColors.surface,
         onSurface: AppColors.textDark,
         error: AppColors.error,
@@ -20,6 +24,12 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.scaffoldBackground,
         foregroundColor: AppColors.textDark,
+        titleTextStyle: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 18,
+            letterSpacing: -0.3,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryDark),
         elevation: 0,
         centerTitle: true,
         scrolledUnderElevation: 0,
@@ -43,12 +53,16 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.chipBackground,
         selectedColor: AppColors.accent,
-        labelStyle: GoogleFonts.inter(
+        labelStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           color: AppColors.primary,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
-        secondaryLabelStyle: GoogleFonts.inter(
+        secondaryLabelStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           color: Colors.white,
           fontSize: 14,
           fontWeight: FontWeight.w600,
@@ -83,17 +97,23 @@ class AppTheme {
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.error, width: 2),
         ),
-        labelStyle: GoogleFonts.inter(
+        labelStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           color: AppColors.textMedium,
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
-        floatingLabelStyle: GoogleFonts.inter(
+        floatingLabelStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           color: AppColors.accent,
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
-        hintStyle: GoogleFonts.inter(
+        hintStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           color: AppColors.textLight,
           fontSize: 14,
         ),
@@ -107,7 +127,9 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(30),
           ),
-          textStyle: GoogleFonts.inter(
+          textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -121,7 +143,9 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(30),
           ),
-          textStyle: GoogleFonts.inter(
+          textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -130,7 +154,9 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.action,
-          textStyle: GoogleFonts.inter(
+          textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -144,7 +170,9 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        contentTextStyle: GoogleFonts.inter(
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           color: Colors.white,
           fontSize: 15,
           fontWeight: FontWeight.w600,
@@ -164,60 +192,84 @@ class AppTheme {
     );
 
     return base.copyWith(
-      textTheme: GoogleFonts.interTextTheme(base.textTheme).copyWith(
-        displayLarge: GoogleFonts.inter(
+      textTheme: base.textTheme.copyWith(
+        displayLarge: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 40,
           fontWeight: FontWeight.w800,
           color: AppColors.textDark,
         ),
-        displayMedium: GoogleFonts.inter(
+        displayMedium: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 32,
           fontWeight: FontWeight.w800,
           color: AppColors.textDark,
         ),
-        displaySmall: GoogleFonts.inter(
+        displaySmall: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 28,
           fontWeight: FontWeight.w800,
           color: AppColors.textDark,
         ),
-        headlineLarge: GoogleFonts.inter(
+        headlineLarge: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 28,
           fontWeight: FontWeight.w800,
           color: AppColors.textDark,
         ),
-        headlineMedium: GoogleFonts.inter(
+        headlineMedium: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 22,
           fontWeight: FontWeight.w700,
           color: AppColors.textDark,
         ),
-        headlineSmall: GoogleFonts.inter(
+        headlineSmall: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: AppColors.textDark,
         ),
-        titleLarge: GoogleFonts.inter(
+        titleLarge: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: AppColors.textDark,
         ),
-        titleMedium: GoogleFonts.inter(
+        titleMedium: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 16,
           fontWeight: FontWeight.w600,
           color: AppColors.textDark,
         ),
-        bodyLarge: GoogleFonts.inter(
+        bodyLarge: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 16,
           color: AppColors.textMedium,
         ),
-        bodyMedium: GoogleFonts.inter(
+        bodyMedium: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 15,
           color: AppColors.textMedium,
         ),
-        bodySmall: GoogleFonts.inter(
+        bodySmall: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 13,
           color: AppColors.textMedium,
         ),
-        labelLarge: GoogleFonts.inter(
+        labelLarge: const TextStyle(
+          fontFamily: 'Inter',
+          letterSpacing: 0,
           fontSize: 13,
           fontWeight: FontWeight.w700,
           color: AppColors.textDark,

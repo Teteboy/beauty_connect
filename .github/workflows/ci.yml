@@ -81,3 +81,26 @@ jobs:
           path: build/screens
           if-no-files-found: ignore
           retention-days: 14
+  # The pictures, where they can be opened without downloading: branch app-screens (invented data only)
+  screens:
+    needs: app
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-screens
+          path: screens
+      - name: Replace the app-screens branch
+        env:
+          TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.event.pull_request.head.sha }}
+        run: |
+          cd screens
+          { echo "# Screens of the app"; echo; echo "Invented data. Taken from commit $SOURCE."; for f in *.png; do echo; echo "### ${f%.png}"; echo "<img src=\"$f\" width=\"300\">"; done; } > README.md
+          git init -q -b app-screens
+          git add .
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Screens of $SOURCE"
+          git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" app-screens

@@ -9,6 +9,7 @@ import '../../../core/providers/notification_provider.dart';
 import '../../../core/providers/service_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/ui.dart';
 import '../../services/widgets/service_card.dart';
 import '../widgets/categories_grid.dart';
@@ -52,6 +53,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       Padding(
                           padding: const EdgeInsets.fromLTRB(20, 14, 8, 0),
                           child: Row(children: [
+                            MyFace(user),
+                            const SizedBox(width: 12),
                             Expanded(
                                 child: Text(
                                     user == null || user.firstName.isEmpty
@@ -60,8 +63,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                        fontSize: 28,
-                                        letterSpacing: -1,
+                                        fontSize: 24,
+                                        letterSpacing: -0.8,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.primaryDark))),
                             const _Bell(),

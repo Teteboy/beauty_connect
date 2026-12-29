@@ -50,6 +50,8 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         floatingActionButton: services.isEmpty
             ? null
             : FloatingActionButton.extended(
+                // le thème dessine un rond, qui couperait le mot
+                shape: const StadiumBorder(),
                 backgroundColor: AppColors.action,
                 foregroundColor: Colors.white,
                 onPressed: () => _open('/add-service'),
